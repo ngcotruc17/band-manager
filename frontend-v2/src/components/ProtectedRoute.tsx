@@ -28,7 +28,15 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
     if (!loading) {
       if (!user) {
         if (pathname !== "/login" && pathname !== "/register") {
-          router.push("/login");
+          const currentPath =
+            typeof window !== "undefined"
+              ? `${window.location.pathname}${window.location.search}`
+              : pathname;
+          const isSafeInternal = currentPath.startsWith("/") && !currentPath.startsWith("//");
+          const redirectQuery = isSafeInternal && currentPath !== "/dashboard"
+            ? `?redirect=${encodeURIComponent(currentPath)}`
+            : "";
+          router.push(`/login${redirectQuery}`);
         }
       } else if (user.mustChangePassword && pathname !== "/change-password") {
         router.push("/change-password");

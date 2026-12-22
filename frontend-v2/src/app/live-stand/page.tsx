@@ -4,10 +4,10 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { io, Socket } from "socket.io-client";
 import api from "../../services/api";
 import { 
-  Music, Play, Pause, RefreshCw, Volume2, 
-  Users, Lock, Unlock, FileText, ChevronRight, 
-  ChevronLeft, Sliders, Radio, Activity,
-  Loader, ArrowUp, ArrowDown, RadioTower, HelpCircle,
+  Music, Play, Pause, 
+  Lock, Unlock, FileText, 
+  Sliders, Radio, Activity,
+  Loader, RadioTower,
   Moon, Sun, Maximize2, Minimize2
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -149,7 +149,6 @@ export default function DigitalMusicStand() {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [tempo, setTempo] = useState<number>(1.0);
   const [preservePitch, setPreservePitch] = useState<boolean>(true);
-  const [volume, setVolume] = useState<number>(0.8);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Tính năng nâng cấp

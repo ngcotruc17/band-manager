@@ -1,15 +1,25 @@
 "use client";
 
 import React, { useState, useContext, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthContext } from "../../context/AuthContext";
 import { Music, Lock, User, ArrowRight, Loader, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 
-export default function Login() {
+const getSafeRedirectPath = (rawRedirect: string | null): string => {
+  if (!rawRedirect) return "/dashboard";
+  if (rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")) {
+    return rawRedirect;
+  }
+  return "/dashboard";
+};
+
+function LoginContent() {
   const { login, user, loading } = useContext(AuthContext);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTarget = getSafeRedirectPath(searchParams?.get("redirect") || null);
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -21,10 +31,10 @@ export default function Login() {
       if (user.mustChangePassword) {
         router.push("/change-password");
       } else {
-        router.push("/dashboard");
+        router.push(redirectTarget);
       }
     }
-  }, [user, loading, router]);
+  }, [user, loading, router, redirectTarget]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,7 +49,7 @@ export default function Login() {
       if (res?.mustChangePassword) {
         router.push("/change-password");
       } else {
-        router.push("/dashboard");
+        router.push(redirectTarget);
       }
     } catch {
       // Toast error handled in AuthContext
@@ -149,5 +159,19 @@ export default function Login() {
 
       </div>
     </div>
+  );
+}
+
+export default function Login() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="w-full flex-1 flex items-center justify-center p-8">
+          <Loader className="animate-spin text-[#F27024]" size={32} />
+        </div>
+      }
+    >
+      <LoginContent />
+    </React.Suspense>
   );
 }

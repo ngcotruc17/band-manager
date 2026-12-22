@@ -1,9 +1,10 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import Rehearsal from '../models/Rehearsal';
 import Show from '../models/Show';
 import User from '../models/User';
+import { AuthenticatedRequest } from '../middleware/auth';
 
-export const getDashboardData = async (req: Request, res: Response): Promise<void> => {
+export const getDashboardData = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -46,10 +47,23 @@ export const getDashboardData = async (req: Request, res: Response): Promise<voi
       })
       .slice(0, 5);
 
-    // 4. LẤY LỊCH TẬP TIẾP THEO
-    const nextRehearsal = await Rehearsal.findOne({ 
-      date: { $gte: today } 
-    }).sort({ date: 1 });
+    // 4. LẤY LỊCH TẬP TIẾP THEO (ẩn qrToken để tránh lộ mã điểm danh qua Dashboard)
+    let nextRehearsalQuery: any = Rehearsal.findOne({
+      date: { $gte: today }
+    });
+    if (typeof nextRehearsalQuery?.sort === 'function') {
+      nextRehearsalQuery = nextRehearsalQuery.sort({ date: 1 });
+    }
+    if (typeof nextRehearsalQuery?.select === 'function') {
+      nextRehearsalQuery = nextRehearsalQuery.select('-qrToken');
+    }
+    const rawNextRehearsal = await nextRehearsalQuery;
+    const nextRehearsal: any = rawNextRehearsal
+      ? (typeof rawNextRehearsal.toObject === 'function' ? rawNextRehearsal.toObject() : { ...rawNextRehearsal })
+      : null;
+    if (nextRehearsal && 'qrToken' in nextRehearsal) {
+      delete nextRehearsal.qrToken;
+    }
 
     // 5. ĐẾM THÀNH VIÊN
     const totalMembers = await User.countDocuments({ isApproved: true });

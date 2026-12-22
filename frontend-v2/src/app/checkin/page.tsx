@@ -5,10 +5,30 @@ import { useParams, useSearchParams, useRouter } from "next/navigation";
 import api from "../../services/api";
 import {
   Camera, CheckCircle, XCircle, Loader, RefreshCw,
-  QrCode, Music, KeyRound, Clock, ChevronDown
+  QrCode, Music, KeyRound, Clock, ChevronDown, MapPin
 } from "lucide-react";
 import toast from "react-hot-toast";
 import jsQR from "jsqr";
+import { isRehearsalPastClient } from "../../utils/rehearsalTime";
+
+const getCurrentCoords = (): Promise<{ latitude: number; longitude: number } | null> => {
+  return new Promise((resolve) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude
+        });
+      },
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 4000, maximumAge: 30000 }
+    );
+  });
+};
 
 interface RehearsalItem {
   _id: string;
@@ -25,8 +45,8 @@ function CheckInContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const urlRehearsalId = (params?.rehearsalId as string) || searchParams?.get("rehearsalId") || undefined;
-  const tokenFromUrl = searchParams?.get("token") || "";
+  const urlRehearsalId = (params?.rehearsalId as string) || searchParams?.get("rehearsalId") || searchParams?.get("r") || undefined;
+  const tokenFromUrl = searchParams?.get("token") || searchParams?.get("t") || "";
 
   // Nếu URL đã có token sẵn (từ QR link), auto-submit luôn
   const [autoSubmitting, setAutoSubmitting] = useState(!!tokenFromUrl);
@@ -48,7 +68,11 @@ function CheckInContent() {
     message: string;
     status?: string;
     fine?: number;
+    canRequestBypass?: boolean;
+    rehearsalIdUsed?: string;
   } | null>(null);
+  const [bypassSubmitting, setBypassSubmitting] = useState(false);
+  const [bypassSent, setBypassSent] = useState(false);
 
   // Camera QR scanner refs
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -83,15 +107,21 @@ function CheckInContent() {
   }, [urlRehearsalId]);
 
   // API điểm danh
-  const handleCheckInWithToken = useCallback(async (token: string, rehearsalId: string) => {
+  const handleCheckInWithToken = useCallback(async (token: string, rehearsalId?: string) => {
     await Promise.resolve();
-    if (!rehearsalId) { toast.error("Không xác định được buổi tập!"); return; }
-    if (!token) { toast.error("Token không hợp lệ!"); return; }
+    if (!token) { toast.error("Mã token không hợp lệ!"); return; }
 
     setLoading(true);
     setAutoSubmitting(false);
+    setBypassSent(false);
     try {
-      const res = await api.post(`/rehearsals/${rehearsalId}/checkin`, { token: token.trim() });
+      const coords = await getCurrentCoords();
+      const endpoint = rehearsalId ? `/rehearsals/${rehearsalId}/checkin` : `/rehearsals/checkin`;
+      const res = await api.post(endpoint, { 
+        token: token.trim(),
+        rehearsalId: rehearsalId || undefined,
+        ...(coords ? { coords } : {})
+      });
       setResult({
         success: true,
         message: res.data.message || "Điểm danh thành công!",
@@ -101,23 +131,58 @@ function CheckInContent() {
       toast.success("Điểm danh thành công!");
     } catch (err: unknown) {
       const axiosError = err as { response?: { data?: { message?: string } } };
-      const errMsg = axiosError.response?.data?.message || "Mã QR hết hạn hoặc không hợp lệ. Vui lòng thử lại!";
-      setResult({ success: false, message: errMsg });
+      const errMsg = axiosError.response?.data?.message || "Mã QR/Token hết hạn hoặc không hợp lệ. Vui lòng thử lại!";
+      const isPastError = errMsg.includes("đã kết thúc");
+      const isGpsError = errMsg.includes("GPS") || errMsg.includes("Vị trí") || errMsg.includes("định vị");
+      const targetId = rehearsalId || selectedRehearsal || urlRehearsalId;
+      const selectedObj = availableRehearsals.find(r => r._id === targetId);
+      const isSelectedPast = selectedObj ? isRehearsalPastClient(selectedObj.date, selectedObj.time) : false;
+
+      setResult({
+        success: false,
+        message: errMsg,
+        canRequestBypass: isGpsError && !isPastError && !isSelectedPast && Boolean(targetId),
+        rehearsalIdUsed: targetId
+      });
       toast.error("Điểm danh thất bại");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [availableRehearsals, selectedRehearsal, urlRehearsalId]);
+
+  const handleRequestGpsBypass = async () => {
+    const targetId = result?.rehearsalIdUsed || selectedRehearsal || urlRehearsalId;
+    if (!targetId) {
+      toast.error("Vui lòng chọn buổi tập trước khi gửi yêu cầu GPS Bypass!");
+      return;
+    }
+    setBypassSubmitting(true);
+    try {
+      const res = await api.post(`/rehearsals/${targetId}/gps-bypass`);
+      setBypassSent(true);
+      toast.success(res.data?.message || "Đã gửi yêu cầu duyệt GPS tới Ban quản trị!");
+    } catch (err: unknown) {
+      const axiosError = err as { response?: { data?: { message?: string } } };
+      toast.error(axiosError.response?.data?.message || "Không thể gửi yêu cầu duyệt GPS");
+    } finally {
+      setBypassSubmitting(false);
+    }
+  };
 
   // Auto-submit nếu có token từ URL
   useEffect(() => {
-    if (tokenFromUrl && selectedRehearsal) {
+    if (tokenFromUrl && (selectedRehearsal || urlRehearsalId)) {
       const timer = setTimeout(() => {
-        handleCheckInWithToken(tokenFromUrl, selectedRehearsal);
+        handleCheckInWithToken(tokenFromUrl, selectedRehearsal || urlRehearsalId);
+      }, 0);
+      return () => clearTimeout(timer);
+    } else if (tokenFromUrl && !selectedRehearsal) {
+      const timer = setTimeout(() => {
+        handleCheckInWithToken(tokenFromUrl);
       }, 0);
       return () => clearTimeout(timer);
     }
-  }, [tokenFromUrl, selectedRehearsal, handleCheckInWithToken]);
+  }, [tokenFromUrl, selectedRehearsal, urlRehearsalId, handleCheckInWithToken]);
 
   // Dừng camera
   const stopCamera = useCallback(() => {
@@ -134,26 +199,26 @@ function CheckInContent() {
     stopCamera();
     toast.success("Đã quét được mã QR!");
 
-    // Trích xuất token từ URL trong QR
+    // Trích xuất token và rehearsalId từ URL trong QR hoặc nhận diện token thô
     let token = data;
+    let detectedRehearsalId: string | null = null;
     try {
       const url = new URL(data);
-      const t = url.searchParams.get("token");
-      const rId = url.searchParams.get("rehearsalId") || url.pathname.split("/checkin/")[1];
+      const t = url.searchParams.get("token") || url.searchParams.get("t");
+      const pathParts = url.pathname.split("/checkin/");
+      const pathId = pathParts.length > 1 ? pathParts[1].split("/")[0] : null;
+      const rId = url.searchParams.get("rehearsalId") || url.searchParams.get("r") || (pathId || null);
       if (t) token = t;
-      if (rId && !selectedRehearsal) setSelectedRehearsal(rId);
+      if (rId) {
+        detectedRehearsalId = rId;
+        if (!selectedRehearsal) setSelectedRehearsal(rId);
+      }
     } catch {
-      // data có thể là token thô
+      // data là token thô (ví dụ: "8F3A29B1")
     }
 
-    const rehearsalId = selectedRehearsal || urlRehearsalId || "";
-    if (rehearsalId) {
-      handleCheckInWithToken(token, rehearsalId);
-    } else {
-      // Không biết buổi tập, chuyển sang manual mode với token đã điền
-      setManualToken(token);
-      setMode("manual");
-    }
+    const rehearsalId = detectedRehearsalId || selectedRehearsal || urlRehearsalId || "";
+    handleCheckInWithToken(token, rehearsalId || undefined);
   }, [selectedRehearsal, urlRehearsalId, handleCheckInWithToken, stopCamera]);
 
   // Khởi động camera
@@ -169,7 +234,7 @@ function CheckInContent() {
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         videoRef.current.onloadedmetadata = () => {
-          videoRef.current?.play();
+          videoRef.current?.play()?.catch(() => {});
           setCameraReady(true);
           setScanning(true);
         };
@@ -191,7 +256,7 @@ function CheckInContent() {
     const scan = () => {
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (!video || !canvas || video.readyState < 2) {
+      if (!video || !canvas || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
         scanLoopRef.current = requestAnimationFrame(scan);
         return;
       }
@@ -242,7 +307,7 @@ function CheckInContent() {
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const rehearsalId = selectedRehearsal || urlRehearsalId || "";
-    handleCheckInWithToken(manualToken, rehearsalId);
+    handleCheckInWithToken(manualToken, rehearsalId || undefined);
   };
 
   const resetAll = () => {
@@ -329,6 +394,36 @@ function CheckInContent() {
                     {result.fine ? `${result.fine.toLocaleString("vi-VN")}đ` : "Không có"}
                   </span>
                 </div>
+              </div>
+            )}
+
+            {!result.success && result.canRequestBypass && (
+              <div className="bg-amber-50 p-4 rounded-2xl border border-amber-200 text-left space-y-3">
+                <div className="flex items-start gap-2 text-xs text-amber-800 font-semibold">
+                  <MapPin size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    Gặp sự cố định vị GPS? Bạn có thể gửi yêu cầu duyệt có mặt thủ công tới Ban quản trị.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={bypassSubmitting || bypassSent}
+                  onClick={handleRequestGpsBypass}
+                  className="w-full py-2.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-bold rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  {bypassSubmitting ? (
+                    <Loader size={14} className="animate-spin" />
+                  ) : (
+                    <MapPin size={14} />
+                  )}
+                  <span>
+                    {bypassSent
+                      ? "Đã gửi yêu cầu duyệt GPS"
+                      : bypassSubmitting
+                      ? "Đang gửi yêu cầu..."
+                      : "Yêu cầu duyệt thủ công (GPS Bypass)"}
+                  </span>
+                </button>
               </div>
             )}
 
@@ -481,22 +576,22 @@ function CheckInContent() {
                     <input
                       type="text"
                       required
-                      placeholder="Dán mã token do Admin sao chép & gửi..."
-                      className="w-full pl-12 pr-4 py-4 border border-slate-200 bg-slate-50 focus:bg-white rounded-2xl outline-none font-bold text-slate-800 text-sm transition focus:ring-2 ring-indigo-500/25 shadow-inner"
+                      placeholder="Nhập mã điểm danh 8 ký tự (VD: 8F3A29B1)..."
+                      className="w-full pl-12 pr-4 py-4 border border-slate-200 bg-slate-50 focus:bg-white rounded-2xl outline-none font-mono font-bold text-slate-800 text-sm tracking-wider uppercase transition focus:ring-2 ring-indigo-500/25 shadow-inner"
                       value={manualToken}
-                      onChange={(e) => setManualToken(e.target.value)}
+                      onChange={(e) => setManualToken(e.target.value.toUpperCase())}
                       autoComplete="off"
                     />
                   </div>
                   <p className="text-[10px] text-slate-400 font-medium pl-1">
-                    Admin tạo mã từ: Lịch trình → Lịch Tập Ráp → nút <strong>Mã QR</strong> → <strong>Sao chép Token</strong>
+                    Admin tạo mã từ: Lịch trình → Lịch Tập Ráp → nút <strong>Mã QR</strong> → <strong>Sao chép mã</strong>
                   </p>
                 </div>
 
                 <button
                   type="submit"
-                  disabled={!manualToken.trim() || !selectedRehearsal}
-                  className="w-full py-4 bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 text-white font-black rounded-2xl shadow-lg shadow-indigo-600/15 transition active:scale-[0.98] flex items-center justify-center gap-2 text-sm uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={!manualToken.trim()}
+                  className="w-full py-4 bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 text-white font-black rounded-2xl shadow-lg shadow-indigo-600/15 transition active:scale-[0.98] flex items-center justify-center gap-2 text-sm uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <CheckCircle size={16} /> Xác Nhận Điểm Danh
                 </button>

@@ -4,9 +4,10 @@ import crypto from 'crypto';
 import User from '../models/User';
 import { NotificationService } from '../services/notification.service';
 import { AuthenticatedRequest } from '../middleware/auth';
+import { getJwtSecret } from '../config/env';
 
 export const generateToken = (id: any, tokenVersion: number = 0): string => {
-  return jwt.sign({ id, tokenVersion }, process.env.JWT_SECRET || 'mat_khau_bi_mat_cua_ban_123456', { expiresIn: '30d' });
+  return jwt.sign({ id, tokenVersion }, getJwtSecret(), { expiresIn: '30d' });
 };
 
 export const register = async (req: Request, res: Response): Promise<void> => {

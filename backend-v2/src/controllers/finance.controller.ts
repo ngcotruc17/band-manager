@@ -297,23 +297,46 @@ export const createTransaction = async (req: AuthenticatedRequest, res: Response
   try {
     const { title, amount, type, category } = req.body;
     if (!req.user) {
-      res.status(401).json({ message: "Chưa xác thực" });
+      res.status(401).json({ success: false, message: "Chưa xác thực" });
       return;
     }
-    const finalAmount = type === 'expense' ? -Math.abs(amount) : Math.abs(amount);
+
+    // Defense-in-depth: đảm bảo chỉ Admin được phép tạo giao dịch quỹ
+    if (req.user.role !== 'admin') {
+      res.status(403).json({ success: false, message: "Chỉ Admin mới có quyền tạo giao dịch quỹ" });
+      return;
+    }
+
+    if (typeof title !== 'string' || !title.trim()) {
+      res.status(400).json({ success: false, message: "Tiêu đề giao dịch không hợp lệ" });
+      return;
+    }
+
+    if (type !== 'income' && type !== 'expense') {
+      res.status(400).json({ success: false, message: "Loại giao dịch phải là 'income' hoặc 'expense'" });
+      return;
+    }
+
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      res.status(400).json({ success: false, message: "Số tiền giao dịch phải lớn hơn 0" });
+      return;
+    }
+
+    const finalAmount = type === 'expense' ? -Math.abs(parsedAmount) : Math.abs(parsedAmount);
 
     const newTrans = new Transaction({
-      title,
+      title: title.trim(),
       amount: finalAmount,
       type,
-      category,
+      category: category || 'other',
       performedBy: req.user._id
     });
 
     await newTrans.save();
     res.status(201).json(newTrans);
   } catch (error: any) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ success: false, message: error.message });
   }
 };
 

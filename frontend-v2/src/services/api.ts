@@ -61,7 +61,11 @@ api.interceptors.response.use(
       if (!isCheckinRequest && typeof window !== 'undefined') {
         localStorage.removeItem('token');
         if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
-          window.location.href = '/login';
+          const currentPath = `${window.location.pathname}${window.location.search}`;
+          const safeRedirect = currentPath.startsWith('/') && !currentPath.startsWith('//') && currentPath !== '/dashboard'
+            ? `?redirect=${encodeURIComponent(currentPath)}`
+            : '';
+          window.location.href = `/login${safeRedirect}`;
         }
       }
     }

@@ -152,7 +152,7 @@ export const sendApproveEmail = async (userEmail: string, showTitle: string, use
 // 3. Gửi mail thông báo khi LỊCH TẬP MỚI được lên
 export const sendNewRehearsalEmail = async (rehearsal: any): Promise<void> => {
   try {
-    const users = await User.find({ email: { $exists: true, $ne: null }, isApproved: true });
+    const users = await User.find({ email: { $exists: true, $ne: null }, isApproved: true, status: { $ne: 'banned' } });
     const emails = users.map(u => u.email).filter(email => email && email.includes('@')) as string[];
     if (emails.length === 0) return;
 

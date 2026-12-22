@@ -31,7 +31,15 @@ export const getMyNotifications = async (req: AuthenticatedRequest, res: Respons
 
 export const markAsRead = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const noti = await Notification.findByIdAndUpdate(req.params.id, { isRead: true });
+    if (!req.user) {
+      res.status(401).json({ success: false, message: "Chưa xác thực" });
+      return;
+    }
+    const noti = await Notification.findOneAndUpdate(
+      { _id: req.params.id, recipient: req.user._id },
+      { isRead: true },
+      { new: true }
+    );
     if (!noti) {
       res.status(404).json({ success: false, message: "Không tìm thấy thông báo" });
       return;
@@ -70,7 +78,7 @@ export const sendCustomNotification = async (req: AuthenticatedRequest, res: Res
     let recipientEmails: string[] = [];
 
     if (recipientType === 'all') {
-      const users = await User.find({ isApproved: true });
+      const users = await User.find({ isApproved: true, status: { $ne: 'banned' } });
       recipients = users;
       recipientEmails = users.map(u => u.email).filter(email => email && email.includes('@')) as string[];
     } else {

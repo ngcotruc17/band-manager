@@ -7,10 +7,10 @@ import Link from "next/link";
 import { 
   TrendingUp, Calendar, DollarSign, Award, 
   Clock, MapPin, AlertCircle, Sparkles, 
-  ChevronRight, ArrowUpRight, Trophy, Zap, Loader,
-  CheckCircle, Radio, UserCheck, ShieldAlert, Crown, Medal,
-  CalendarDays, Layers, ChevronDown, CheckSquare, Music2,
-  Users, Activity, Wallet, ShieldCheck, BookOpen, Flame
+  ChevronRight, ArrowUpRight, Trophy, Loader,
+  CheckCircle, ShieldAlert, Crown, Medal,
+  CalendarDays, Layers, CheckSquare,
+  Users, BookOpen
 } from "lucide-react";
 
 interface Show {
@@ -131,7 +131,7 @@ export default function DashboardV2() {
     <div className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-6">
       
       {/* 🍊 Modern iOS / OneUI Control Center Hero Banner (Fluid Frosted Acrylic) */}
-      <section className="relative overflow-hidden rounded-[2rem] bg-slate-900/90 backdrop-blur-3xl p-6 sm:p-8 text-white border border-white/15 shadow-[0_20px_50px_-15px_rgba(242,112,36,0.2)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+      <section className="relative overflow-hidden rounded-[2rem] bg-slate-900/90 backdrop-blur-3xl p-4 sm:p-8 text-white border border-white/15 shadow-[0_20px_50px_-15px_rgba(242,112,36,0.2)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
         {/* Ambient warm FPT orange neon glow orbs */}
         <div className="absolute -right-16 -top-16 w-80 h-80 bg-orange-500/25 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute right-1/3 -bottom-16 w-72 h-72 bg-amber-500/15 rounded-full blur-3xl pointer-events-none" />
@@ -296,33 +296,37 @@ export default function DashboardV2() {
       </section>
 
       {/* Grouped Schedules Hub: Unified Shows & Rehearsals with iOS Segmented Control */}
-      <section className="ui-card p-6 shadow-sm">
+      <section className="ui-card p-4 sm:p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-200/80">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#F27024] to-[#EA580C] flex items-center justify-center text-white shadow-sm">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#F27024] to-[#EA580C] flex items-center justify-center text-white shadow-sm shrink-0">
               <CalendarDays className="w-4.5 h-4.5" />
             </div>
-            <div>
-              <h3 className="font-extrabold text-sm text-slate-900 tracking-tight">LỊCH TRÌNH HOẠT ĐỘNG FPTU</h3>
-              <p className="text-[11px] text-slate-400 font-medium">Lịch biểu diễn sân khấu và lịch tập ráp của ban nhạc</p>
+            <div className="min-w-0">
+              <h3 className="font-extrabold text-sm text-slate-900 tracking-tight truncate">LỊCH TRÌNH HOẠT ĐỘNG FPTU</h3>
+              <p className="text-[11px] text-slate-400 font-medium truncate">Lịch biểu diễn sân khấu và lịch tập ráp của ban nhạc</p>
             </div>
           </div>
 
           {/* 🍏 iOS Segmented Switcher for Schedules */}
-          <div className="ios-segmented-container self-start sm:self-auto">
+          <div className="ios-segmented-container w-full sm:w-auto flex">
             <button
               onClick={() => setScheduleTab("shows")}
-              className={`ios-segmented-item ${scheduleTab === "shows" ? "active" : ""}`}
+              className={`ios-segmented-item flex-1 sm:flex-initial justify-center min-w-0 whitespace-nowrap text-[11px] sm:text-xs py-1.5 px-2 sm:px-3.5 ${
+                scheduleTab === "shows" ? "active" : ""
+              }`}
             >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Show diễn ({dashboardData.upcomingShows.length})</span>
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Show diễn ({dashboardData.upcomingShows.length})</span>
             </button>
             <button
               onClick={() => setScheduleTab("rehearsals")}
-              className={`ios-segmented-item ${scheduleTab === "rehearsals" ? "active" : ""}`}
+              className={`ios-segmented-item flex-1 sm:flex-initial justify-center min-w-0 whitespace-nowrap text-[11px] sm:text-xs py-1.5 px-2 sm:px-3.5 ${
+                scheduleTab === "rehearsals" ? "active" : ""
+              }`}
             >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Lịch tập ({dashboardData.nextRehearsal ? "1" : "0"})</span>
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Lịch tập ({dashboardData.nextRehearsal ? "1" : "0"})</span>
             </button>
           </div>
         </div>
@@ -386,43 +390,43 @@ export default function DashboardV2() {
         {scheduleTab === "rehearsals" && (
           <div>
             {dashboardData.nextRehearsal ? (
-              <div className="p-5 rounded-2xl bg-white/60 border border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-extrabold border border-amber-300">
+              <div className="p-3.5 sm:p-5 rounded-2xl bg-white/60 border border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-extrabold border border-amber-300 shrink-0">
                       BUỔI TẬP BẮT BUỘC
                     </span>
                     <span className="text-xs font-bold text-[#F27024] flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
                       <span>{new Date(dashboardData.nextRehearsal.date).toLocaleDateString("vi-VN")} lúc {dashboardData.nextRehearsal.time}</span>
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 text-slate-600 text-xs font-medium">
-                    <MapPin className="w-4 h-4 text-rose-500" />
-                    <span><strong>Phòng tập:</strong> {dashboardData.nextRehearsal.location}</span>
+                  <div className="flex items-center gap-2 text-slate-600 text-xs font-medium min-w-0">
+                    <MapPin className="w-4 h-4 text-rose-500 shrink-0" />
+                    <span className="truncate"><strong>Phòng tập:</strong> {dashboardData.nextRehearsal.location}</span>
                   </div>
 
                   {dashboardData.nextRehearsal.content && (
-                    <p className="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200 max-w-xl">
+                    <p className="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200 max-w-xl break-words">
                       <strong>Nội dung ráp bài:</strong> {dashboardData.nextRehearsal.content}
                     </p>
                   )}
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full sm:w-auto shrink-0 pt-2 sm:pt-0">
                   <Link
                     href="/checkin"
-                    className="px-4 py-2.5 rounded-xl bg-[#F27024] hover:bg-orange-600 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all shadow-md shadow-orange-500/25 active:scale-95"
+                    className="min-w-0 overflow-hidden px-2 sm:px-4 py-2.5 rounded-xl bg-[#F27024] hover:bg-orange-600 text-white font-extrabold text-[11px] sm:text-xs normal-case sm:uppercase tracking-tight sm:tracking-wide flex items-center justify-center gap-1 sm:gap-2 transition-all shadow-md shadow-orange-500/25 active:scale-95 whitespace-nowrap text-center"
                   >
-                    <CheckCircle className="w-4 h-4" />
-                    <span>Điểm danh có mặt</span>
+                    <CheckCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    <span className="truncate">Điểm danh có mặt</span>
                   </Link>
                   <Link
                     href="/rehearsals"
-                    className="px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs transition-colors"
+                    className="min-w-0 overflow-hidden px-2 sm:px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-[11px] sm:text-xs flex items-center justify-center transition-colors whitespace-nowrap text-center shadow-2xs"
                   >
-                    Tất cả lịch tập
+                    <span className="truncate">Tất cả lịch tập</span>
                   </Link>
                 </div>
               </div>
@@ -436,33 +440,39 @@ export default function DashboardV2() {
       </section>
 
       {/* 🍏 Grouped Leaderboard Hub: Unified Attendance & Discipline with iOS Segmented Switcher */}
-      <section className="ui-card p-6 shadow-sm">
+      <section className="ui-card p-4 sm:p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-200/80">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-[#F27024] flex items-center justify-center text-white shadow-sm">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-[#F27024] flex items-center justify-center text-white shadow-sm shrink-0">
               <Trophy className="w-4.5 h-4.5" />
             </div>
-            <div>
-              <h3 className="font-extrabold text-sm text-slate-900 tracking-tight">THI ĐUA & KỶ LUẬT FPTU BAND</h3>
-              <p className="text-[11px] text-slate-400 font-medium">Thống kê tỷ lệ có mặt, chuyên cần & quỹ phạt nội bộ</p>
+            <div className="min-w-0">
+              <h3 className="font-extrabold text-sm text-slate-900 tracking-tight truncate">THI ĐUA & KỶ LUẬT FPTU BAND</h3>
+              <p className="text-[11px] text-slate-400 font-medium truncate">Thống kê tỷ lệ có mặt, chuyên cần & quỹ phạt nội bộ</p>
             </div>
           </div>
 
           {/* 🍏 iOS Segmented Switcher for Leaderboard */}
-          <div className="ios-segmented-container self-start sm:self-auto">
+          <div className="ios-segmented-container w-full sm:w-auto flex">
             <button
               onClick={() => setLeaderboardTab("attendance")}
-              className={`ios-segmented-item ${leaderboardTab === "attendance" ? "active" : ""}`}
+              className={`ios-segmented-item flex-1 sm:flex-initial justify-center min-w-0 whitespace-nowrap text-[11px] sm:text-xs py-1.5 px-2 sm:px-3.5 ${
+                leaderboardTab === "attendance" ? "active" : ""
+              }`}
             >
-              <Award className="w-3.5 h-3.5" />
-              <span>Bảng vàng chuyên cần</span>
+              <Award className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden truncate">Bảng vàng</span>
+              <span className="hidden sm:inline">Bảng vàng chuyên cần</span>
             </button>
             <button
               onClick={() => setLeaderboardTab("fines")}
-              className={`ios-segmented-item ${leaderboardTab === "fines" ? "active" : ""}`}
+              className={`ios-segmented-item flex-1 sm:flex-initial justify-center min-w-0 whitespace-nowrap text-[11px] sm:text-xs py-1.5 px-2 sm:px-3.5 ${
+                leaderboardTab === "fines" ? "active" : ""
+              }`}
             >
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Danh sách tiền phạt</span>
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden truncate">Quỹ phạt</span>
+              <span className="hidden sm:inline">Danh sách tiền phạt</span>
             </button>
           </div>
         </div>
@@ -473,9 +483,9 @@ export default function DashboardV2() {
             {leaderboard.attendanceLeaderboard.slice(0, 6).map((member, index) => (
               <div 
                 key={member.userId} 
-                className="p-3.5 rounded-2xl bg-white/60 border border-slate-200/80 flex items-center justify-between hover:border-orange-200 transition-all"
+                className="p-3.5 rounded-2xl bg-white/60 border border-slate-200/80 flex items-center justify-between gap-2 hover:border-orange-200 transition-all min-w-0"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <span className={`w-8 h-8 rounded-xl font-extrabold text-xs flex items-center justify-center shrink-0 shadow-2xs ${
                     index === 0 ? "badge-rank-1" :
                     index === 1 ? "badge-rank-2" :
@@ -487,15 +497,15 @@ export default function DashboardV2() {
                      index === 2 ? <Award className="w-4 h-4 text-orange-800" /> :
                      `#${index + 1}`}
                   </span>
-                  <div>
-                    <h4 className="font-bold text-xs text-slate-900">{member.fullName}</h4>
-                    <span className="text-[10px] text-slate-400 font-medium">
+                  <div className="min-w-0 flex-1">
+                    <h4 className="font-bold text-xs text-slate-900 truncate">{member.fullName}</h4>
+                    <span className="text-[10px] text-slate-400 font-medium block truncate">
                       Đúng giờ: <strong className="text-emerald-600">{member.presentCount}</strong> | Muộn: <strong className="text-amber-600">{member.lateCount}</strong> | Vắng: <strong className="text-rose-600">{member.absentCount}</strong>
                     </span>
                   </div>
                 </div>
 
-                <div className="text-right">
+                <div className="text-right shrink-0 ml-2">
                   <span className="font-black text-sm text-emerald-600 font-mono">
                     {member.attendanceRate}%
                   </span>
@@ -512,16 +522,16 @@ export default function DashboardV2() {
             {leaderboard.fineLeaderboard.slice(0, 6).map((member, index) => (
               <div 
                 key={member.userId} 
-                className="p-3.5 rounded-2xl bg-white/60 border border-slate-200/80 flex items-center justify-between hover:border-rose-200 transition-all"
+                className="p-3.5 rounded-2xl bg-white/60 border border-slate-200/80 flex items-center justify-between gap-2 hover:border-rose-200 transition-all min-w-0"
               >
-                <div className="flex items-center gap-3">
-                  <span className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 font-black text-xs flex items-center justify-center border border-rose-200">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <span className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 font-black text-xs flex items-center justify-center border border-rose-200 shrink-0">
                     #{index + 1}
                   </span>
-                  <h4 className="font-bold text-xs text-slate-900">{member.fullName}</h4>
+                  <h4 className="font-bold text-xs text-slate-900 truncate">{member.fullName}</h4>
                 </div>
 
-                <div className="text-right">
+                <div className="text-right shrink-0 ml-2">
                   <span className="font-black text-sm text-rose-600 font-mono">
                     {formatVND(member.totalFines)}
                   </span>

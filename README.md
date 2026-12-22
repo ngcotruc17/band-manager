@@ -1,67 +1,70 @@
-# 🎸 FPTU Band Manager Ecosystem (v2.0)
+# FPTU Band Manager Ecosystem (v2.0)
 
-Hệ thống quản lý toàn diện dành cho **CLB Âm Nhạc Đại Học FPT (FPTU Band)**: quản lý lịch trình biểu diễn (Bookings), lịch tập ráp (Rehearsals), điểm danh GPS/QR Code, kho bài hát & sheet nhạc, tài chính đối soát tự động qua Webhook ngân hàng, với giao diện hiện đại phong cách Apple iOS / Samsung OneUI và chủ đề FPT Orange đặc trưng.
+Hệ thống quản lý toàn diện dành cho **CLB Âm Nhạc Đại Học FPT TP.HCM (FPTU Band)**: quản lý lịch trình biểu diễn (Bookings & Shows), lịch tập ráp kèm RSVP (Rehearsals), điểm danh QR động 8 ký tự / GPS, sân khấu hợp âm thời gian thực (**Live Stand**), kho bài hát & sheet nhạc, và đối soát tài chính tự động qua Webhook ngân hàng.
 
-## 🚀 Architecture Overview
+## Architecture Overview
 
-This repository features **v2 (TypeScript + Next.js 16 + Express 5 + WebSockets)**:
+Monorepo gồm 2 ứng dụng TypeScript độc lập:
 
-- **`frontend-v2/`** *(Primary Frontend Web App)*:
-  - Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS v4.
-  - **FPT Orange Theme** (`#F27024`, `#EA580C`) với hiệu ứng Frosted Glass, Squircles và Inset Grouped Cards.
-  - **Thiết kế thích ứng đa nền tảng (PC & Mobile)**:
-    - Desktop: Navigation Header dạng Floating Island cao cấp.
-    - Mobile: Thumb-friendly Floating Bottom Dock phong cách OneUI/iOS + Bottom Sheet Drawer linh hoạt.
-  - Global Audio Player cho backing tracks và sheet PDF viewer.
-  - QR Code & Camera reader cho điểm danh tập nhạc nội bộ FPTU.
-- **`backend-v2/`** *(Primary Backend Server)*:
-  - Express.js 5 + TypeScript + Mongoose (MongoDB).
-  - Socket.io server cho thông báo thời gian thực.
-  - Automated Bank Reconciliation Webhook service (SePay / Cassso syntax parser).
-  - Rate limiting (`express-rate-limit`), security headers (`helmet`), strict webhook validation.
-- **`backend/` & `frontend/`** *(Legacy v1.0)*:
-  - Preserved for backwards compatibility reference.
+- **`frontend-v2/`** *(Web App chính)*:
+  - Next.js 16.2.7 (App Router + Turbopack) + React 19 + TypeScript + Tailwind CSS v4.
+  - 18 page routes (15 static + 3 dynamic: `/bookings/[id]`, `/checkin/[rehearsalId]`, `/rehearsals/[id]`).
+  - **FPT Orange Theme** (`#F27024`, `#EA580C`) thích ứng PC (Floating Island Header) & Mobile (Bottom Dock).
+  - Global Audio Player, QR Camera Reader (`jsqr`), Geolocation GPS, Realtime Notification Badge (`socket.io-client`).
+- **`backend-v2/`** *(API & WebSocket Server chính)*:
+  - Express 5.2.1 + TypeScript 5.7.3 + Mongoose 9.1.5 (MongoDB Atlas) + Socket.io 4.8.1.
+  - 10 Mongoose Models, 11 Controllers, 11 Express Routers + Health Endpoint `GET /api/ping`.
+  - Automated Bank Reconciliation Webhook (SePay / Casso syntax: `SHOW <ID>`, `PHAT <ID>`).
+  - Email HTML tự động qua Nodemailer (`sendEmail.ts`).
+- **`server.js`** *(Root Deployment Fallback)*: Entry point dự phòng tự khởi chạy hoặc build `backend-v2`.
+- **`.github/workflows/ci.yml`**: CI pipeline tự động chạy Backend tests/build và Frontend lint/typecheck.
 
 ---
 
-## 🔒 Security Features
+## Security Features
 
-1. **Strict Webhook Authentication**: Bank reconciliation webhooks mandate `WEBHOOK_SECRET` matching headers.
-2. **Rate Limiting**: Protects `/api/auth/login`, `/api/auth/register`, and `/api/finance/bank-webhook` against brute-force attacks.
-3. **HTTP Security Headers**: Powered by `helmet` to mitigate XSS, clickjacking, and MIME-sniffing.
-4. **Role-Based Access Control (RBAC)**: Enforces `admin`, `member`, and `viewer` permissions.
-5. **Environment Variable Validation**: Mandatory validation at startup for `JWT_SECRET`, `MONGO_URI`, `WEBHOOK_SECRET`, `CORS_ALLOWED_ORIGINS`.
+1. **Progressive Account Lockout**: 5 lần sai khóa 5 phút → 8 lần khóa 15 phút → 11 lần khóa 60 phút → từ lần 14 trở đi (mỗi 3 lần) khóa 24 giờ.
+2. **Token Revocation (`tokenVersion`)**: Thu hồi ngay JWT cũ khi đổi/reset mật khẩu, ban hoặc thay đổi vai trò người dùng.
+3. **Role-Based Access Control (RBAC)**: Bảo vệ chặt 8 vai trò (`admin`, `manager`, `staff`, `lecturer`, `student`, `member`, `system`, `viewer`), bao gồm `POST /api/finance` chỉ dành cho `admin` và chặn Admin tự xóa/tự khóa/tự hạ quyền chính mình.
+4. **QR & PII Redaction**: Ẩn `qrToken` trên `/api/rehearsals`, `/api/rehearsals/:id` và `/api/dashboard`; ẩn `email`/`phone` của thành viên khác đối với Member thường.
+5. **Upload Validation**: Kiểm tra chéo MIME type và allowlist đuôi file (`.pdf`, `.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, `.webm`, `.flac`), lưu đường dẫn tương đối (`uploads/<filename>`).
+6. **Strict Bank Webhook**: Yêu cầu `WEBHOOK_SECRET` và chống xử lý trùng lặp bằng `transactionId` unique.
+7. **HTTP Hardening**: `helmet`, `express-rate-limit` (`/api/`: 300 req/15p, `/api/auth/login|register`: 50 req/15p), `trust proxy: 1` và CORS whitelist động.
 
 ---
 
-## ⚙️ Environment Variables (`backend-v2/.env`)
+## Environment Variables (`backend-v2/.env`)
 
 ```env
+NODE_ENV=production
 PORT=5000
 MONGO_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/band-manager
-JWT_SECRET=your_super_secret_jwt_key_here
-WEBHOOK_SECRET=your_bank_webhook_secret_key
-CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173,https://sacband.vercel.app
+JWT_SECRET=<your_strong_random_jwt_secret>
+STRICT_ENV=true
+WEBHOOK_SECRET=<your_bank_webhook_secret_key>
+CORS_ALLOWED_ORIGINS=http://localhost:3000,https://fptuband.vercel.app
 ```
+
+> **Lưu ý Production (Render)**: Luôn cấu hình `JWT_SECRET` mạnh và `STRICT_ENV=true` để server fail-fast nếu thiếu secret. Endpoint keep-alive cho Cronjob (mỗi 10–14 phút): `GET https://band-manager-s9tm.onrender.com/api/ping`.
 
 ---
 
-## 🛠️ Scripts & Commands
+## Scripts & Commands
 
-From the root directory:
+Từ thư mục gốc:
 ```bash
-# Start backend-v2 development server
+# Chạy server phát triển
 npm run dev:backend
-
-# Start frontend-v2 Next.js app
 npm run dev:frontend
 
-# Build backend-v2 TypeScript
+# Build
 npm run build:backend
-
-# Build frontend-v2 Next.js app
 npm run build:frontend
 
-# Run backend unit tests
+# Kiểm thử tự động Backend (10 Suites)
 npm run test:backend
+
+# Kiểm tra Frontend Lint & Typecheck
+npm --prefix frontend-v2 run lint
+node frontend-v2/node_modules/typescript/bin/tsc -p frontend-v2/tsconfig.json --noEmit
 ```

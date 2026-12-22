@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import User, { IUser } from '../models/User';
+import { getJwtSecret } from '../config/env';
 
 export interface AuthenticatedRequest extends Request {
   user?: IUser;
@@ -12,7 +13,7 @@ export const protect = async (req: AuthenticatedRequest, res: Response, next: Ne
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
     try {
       token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'mat_khau_bi_mat_cua_ban_123456') as { id: string; tokenVersion?: number };
+      const decoded = jwt.verify(token, getJwtSecret()) as { id: string; tokenVersion?: number };
 
       const user = await User.findById(decoded.id).select('-password');
       if (!user) {

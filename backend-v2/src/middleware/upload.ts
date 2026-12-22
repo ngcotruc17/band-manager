@@ -12,6 +12,40 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
+export const ALLOWED_AUDIO_EXTENSIONS = new Set([
+  '.mp3',
+  '.wav',
+  '.m4a',
+  '.aac',
+  '.ogg',
+  '.webm',
+  '.flac'
+]);
+
+export const ALLOWED_PDF_EXTENSIONS = new Set(['.pdf']);
+
+export function validateUploadFile(
+  mimetype: string,
+  originalname: string
+): { allowed: boolean; ext: string; reason?: string } {
+  const ext = path.extname(originalname || '').toLowerCase();
+  const mime = (mimetype || '').toLowerCase();
+
+  if (ALLOWED_PDF_EXTENSIONS.has(ext) && mime === 'application/pdf') {
+    return { allowed: true, ext };
+  }
+
+  if (ALLOWED_AUDIO_EXTENSIONS.has(ext) && mime.startsWith('audio/')) {
+    return { allowed: true, ext };
+  }
+
+  return {
+    allowed: false,
+    ext,
+    reason: 'Chỉ chấp nhận file PDF (.pdf) hoặc file âm thanh hợp lệ (.mp3, .wav, .m4a, .aac, .ogg, .webm, .flac)!'
+  };
+}
+
 // Cấu hình nơi lưu file
 const storage = multer.diskStorage({
   destination: function (req: Request, file: Express.Multer.File, cb: (error: Error | null, destination: string) => void) {
@@ -19,18 +53,18 @@ const storage = multer.diskStorage({
   },
   filename: function (req: Request, file: Express.Multer.File, cb: (error: Error | null, filename: string) => void) {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    const fileExtension = path.extname(file.originalname); // Lấy đuôi file (.pdf, .mp3)
+    const fileExtension = path.extname(file.originalname || '').toLowerCase();
     cb(null, 'file-' + uniqueSuffix + fileExtension);
   }
 });
 
-// Kiểm tra định dạng file (Chỉ cho PDF và Audio)
+// Kiểm tra định dạng file theo cả MIME type lẫn allowlist đuôi file
 const fileFilter = (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
-  // Chấp nhận mọi file audio (mp3, wav, m4a...) và pdf
-  if (file.mimetype.startsWith('audio/') || file.mimetype === 'application/pdf') {
+  const result = validateUploadFile(file.mimetype, file.originalname);
+  if (result.allowed) {
     cb(null, true);
   } else {
-    cb(new Error('Chỉ được upload file Nhạc hoặc PDF!'));
+    cb(new Error(result.reason || 'Chỉ được upload file Nhạc hoặc PDF!'));
   }
 };
 

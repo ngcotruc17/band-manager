@@ -4,12 +4,15 @@ import React, { useState, useEffect, useContext } from "react";
 import Link from "next/link";
 import api from "../../services/api";
 import { AuthContext } from "../../context/AuthContext";
-import { calculateFine } from "../../utils/fine";
+import { calculateFine, AttendanceStatus } from "../../utils/fine";
+import { copyTextToClipboard } from "../../utils/clipboard";
+import { isRehearsalPastClient } from "../../utils/rehearsalTime";
 import { 
   Calendar, Clock, MapPin, Music, Plus, 
   Users, ChevronDown, ChevronUp, Trash2, Save, 
   Loader, Camera, X, QrCode, Copy, Check,
-  ExternalLink, Layers, ArrowUpDown, Search
+  ExternalLink, Layers, ArrowUpDown, Search,
+  Lock, CheckCircle2, XCircle, HelpCircle, UserCheck, UserX
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -21,8 +24,21 @@ interface AttendanceItem {
     email?: string;
     instrument?: string;
   };
-  status: "pending" | "present" | "late" | "absent";
+  status: AttendanceStatus;
   fine: number;
+}
+
+interface ResponseItem {
+  _id?: string;
+  user: {
+    _id: string;
+    fullName: string;
+    email?: string;
+    instrument?: string;
+  } | string;
+  status: "going" | "busy" | "none";
+  note?: string;
+  updatedAt?: string;
 }
 
 interface RehearsalItem {
@@ -32,11 +48,14 @@ interface RehearsalItem {
   location: string;
   content?: string;
   attendance: AttendanceItem[];
+  responses?: ResponseItem[];
+  isPast?: boolean;
 }
 
 export default function RehearsalManagerPage() {
   const { user } = useContext(AuthContext);
-  const canManage = user?.role === "admin" || user?.role === "manager" || user?.role === "staff";
+  const isAdmin = user?.role === "admin";
+  const canGenerateQR = user?.role === "admin" || user?.role === "manager" || user?.role === "staff";
   const [rehearsals, setRehearsals] = useState<RehearsalItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
@@ -54,8 +73,15 @@ export default function RehearsalManagerPage() {
   const [qrRehearsal, setQrRehearsal] = useState<RehearsalItem | null>(null);
   const [qrToken, setQrToken] = useState("");
   const [qrLoading, setQrLoading] = useState(false);
+  const [qrImageError, setQrImageError] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // RSVP Submitting States
+  const [submittingRsvpId, setSubmittingRsvpId] = useState<string | null>(null);
+  const [showRsvpModal, setShowRsvpModal] = useState(false);
+  const [rsvpModalRehearsal, setRsvpModalRehearsal] = useState<RehearsalItem | null>(null);
+  const [rsvpBusyNote, setRsvpBusyNote] = useState("");
 
   const fetchRehearsals = async () => {
     try {
@@ -81,31 +107,37 @@ export default function RehearsalManagerPage() {
     };
   }, []);
 
-  const fetchQRToken = async (rehearsalId: string) => {
-    setQrLoading(true);
+  const fetchQRToken = async (rehearsalId: string, silent = false) => {
+    if (!silent) setQrLoading(true);
     try {
       const res = await api.get(`/rehearsals/${rehearsalId}/qr-token`);
       setQrToken(res.data.token);
+      setQrImageError(false);
     } catch {
-      toast.error("Không thể tạo mã QR điểm danh");
+      if (!silent) toast.error("Không thể tạo mã QR điểm danh");
     } finally {
-      setQrLoading(false);
+      if (!silent) setQrLoading(false);
     }
   };
 
   const handleOpenQRModal = (item: RehearsalItem) => {
+    const isPast = Boolean(item.isPast || isRehearsalPastClient(item.date, item.time));
+    if (isPast) {
+      return toast.error("Buổi tập đã kết thúc, không thể tạo mã QR!");
+    }
     setQrRehearsal(item);
     setShowQRModal(true);
     setQrToken("");
+    setQrImageError(false);
     fetchQRToken(item._id);
   };
 
-  // Auto refresh token every 60s
+  // Auto refresh token every 60s without flashing spinner
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (showQRModal && qrRehearsal) {
       interval = setInterval(() => {
-        fetchQRToken(qrRehearsal._id);
+        fetchQRToken(qrRehearsal._id, true);
       }, 60000);
     }
     return () => clearInterval(interval);
@@ -121,7 +153,7 @@ export default function RehearsalManagerPage() {
       toast.success("Đã lên lịch tập ráp mới thành công!");
       setShowCreateModal(false);
       setNewForm({ date: "", time: "", location: "", content: "" });
-      fetchRehearsals();
+      await fetchRehearsals();
     } catch {
       toast.error("Lỗi tạo lịch tập");
     }
@@ -132,7 +164,7 @@ export default function RehearsalManagerPage() {
     try {
       await api.delete(`/rehearsals/${id}`);
       toast.success("Đã xóa buổi tập");
-      fetchRehearsals();
+      await fetchRehearsals();
     } catch {
       toast.error("Lỗi xóa buổi tập");
     }
@@ -147,7 +179,7 @@ export default function RehearsalManagerPage() {
     }
   };
 
-  const changeStatus = (memberId: string, newStatus: "pending" | "present" | "late" | "absent") => {
+  const changeStatus = (memberId: string, newStatus: AttendanceStatus) => {
     setEditingAttendance(prev => prev.map(m => {
       if (m.user?._id === memberId || m._id === memberId) {
         const fine = calculateFine(newStatus);
@@ -158,6 +190,11 @@ export default function RehearsalManagerPage() {
   };
 
   const handleSaveAttendance = async (rehearsalId: string) => {
+    const item = rehearsals.find(r => r._id === rehearsalId);
+    if (item && (item.isPast || isRehearsalPastClient(item.date, item.time))) {
+      return toast.error("Buổi tập đã kết thúc, không thể chỉnh sửa sổ điểm danh!");
+    }
+
     setSavingAttendance(true);
     try {
       const payload = {
@@ -169,17 +206,53 @@ export default function RehearsalManagerPage() {
       };
       await api.put(`/rehearsals/${rehearsalId}/attendance`, payload);
       toast.success("Đã lưu bảng điểm danh thành công!");
-      fetchRehearsals();
+      await fetchRehearsals();
       setExpandedId(null);
-    } catch {
-      toast.error("Lỗi lưu điểm danh");
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { message?: string } } };
+      toast.error(axiosErr.response?.data?.message || "Lỗi lưu điểm danh");
     } finally {
       setSavingAttendance(false);
     }
   };
 
-  const copyToClipboard = (text: string, type: "token" | "link") => {
-    navigator.clipboard.writeText(text);
+  const handleRsvp = async (rehearsalId: string, status: "going" | "busy" | "none", noteText?: string) => {
+    const item = rehearsals.find(r => r._id === rehearsalId);
+    if (item && (item.isPast || isRehearsalPastClient(item.date, item.time))) {
+      return toast.error("Buổi tập đã kết thúc, không thể thay đổi phản hồi!");
+    }
+
+    setSubmittingRsvpId(rehearsalId);
+    try {
+      const payload: { status: string; note?: string } = { status };
+      if (noteText !== undefined) {
+        payload.note = noteText;
+      }
+      await api.post(`/rehearsals/${rehearsalId}/rsvp`, payload);
+      toast.success(
+        status === "going"
+          ? "Đã xác nhận tham gia!"
+          : status === "busy"
+          ? "Đã lưu phản hồi bận!"
+          : "Đã hủy phản hồi tham gia!"
+      );
+      if (showRsvpModal) setShowRsvpModal(false);
+      setRsvpBusyNote("");
+      await fetchRehearsals();
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { message?: string } } };
+      toast.error(axiosErr.response?.data?.message || "Lỗi cập nhật phản hồi tham gia");
+    } finally {
+      setSubmittingRsvpId(null);
+    }
+  };
+
+  const copyToClipboard = async (text: string, type: "token" | "link") => {
+    const ok = await copyTextToClipboard(text);
+    if (!ok) {
+      toast.error("Không thể sao chép tự động trên trình duyệt này!");
+      return;
+    }
     if (type === "token") {
       setCopiedToken(true);
       setTimeout(() => setCopiedToken(false), 2000);
@@ -193,7 +266,7 @@ export default function RehearsalManagerPage() {
 
   const getCheckInUrl = () => {
     if (typeof window === "undefined" || !qrRehearsal || !qrToken) return "";
-    return `${window.location.origin}/checkin?rehearsalId=${qrRehearsal._id}&token=${qrToken}`;
+    return `${window.location.origin}/checkin/${qrRehearsal._id}?t=${qrToken}`;
   };
 
   // Sắp xếp Lịch tập ráp (Mặc định: Mới nhất đến cũ nhất)
@@ -226,7 +299,7 @@ export default function RehearsalManagerPage() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm font-medium text-slate-600 mt-1">
-            Lên lịch tập, tạo mã QR động điểm danh thời gian thực và tự động tính quỹ phạt trễ.
+            Lên lịch tập, xác nhận quân số (RSVP), tạo mã QR động điểm danh thời gian thực và quản lý sổ điểm danh.
           </p>
         </div>
 
@@ -239,10 +312,10 @@ export default function RehearsalManagerPage() {
             <span>Quét QR Điểm Danh</span>
           </Link>
 
-          {canManage && (
+          {isAdmin && (
             <button
               onClick={() => setShowCreateModal(true)}
-              className="ui-button-primary text-xs uppercase tracking-wider flex-1 sm:flex-initial justify-center flex items-center gap-2 py-2.5 px-4"
+              className="ui-button-primary text-xs uppercase tracking-wider flex-1 sm:flex-initial justify-center flex items-center gap-2 py-2.5 px-4 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Lên Lịch Tập Mới</span>
@@ -309,9 +382,20 @@ export default function RehearsalManagerPage() {
         <div className="space-y-4">
           {sortedRehearsals.map((item) => {
             const isExpanded = expandedId === item._id;
+            const isPast = Boolean(item.isPast || isRehearsalPastClient(item.date, item.time));
             const presentCount = (item.attendance || []).filter(a => a.status === "present").length;
             const lateCount = (item.attendance || []).filter(a => a.status === "late").length;
             const totalFines = (item.attendance || []).reduce((acc, curr) => acc + (curr.fine || 0), 0);
+
+            // RSVP stats
+            const goingCount = (item.responses || []).filter(r => r.status === "going").length;
+            const busyCount = (item.responses || []).filter(r => r.status === "busy").length;
+
+            // Current member's RSVP
+            const myResponse = (item.responses || []).find(r => {
+              const uid = typeof r.user === "object" ? r.user?._id : r.user;
+              return uid?.toString() === user?._id?.toString();
+            });
 
             return (
               <div key={item._id} className="ui-card overflow-hidden transition-all border border-slate-200">
@@ -319,7 +403,20 @@ export default function RehearsalManagerPage() {
                   
                   {/* Left: Session Info */}
                   <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                      {/* Past Lock Badge (R4) */}
+                      {isPast ? (
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-xs font-extrabold uppercase tracking-wider flex items-center gap-1 shadow-xs">
+                          <Lock className="w-3 h-3 text-slate-500" />
+                          <span>Đã kết thúc</span>
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-extrabold uppercase tracking-wider flex items-center gap-1 shadow-xs">
+                          <Clock className="w-3 h-3 text-indigo-600" />
+                          <span>Sắp diễn ra</span>
+                        </span>
+                      )}
+
                       <span className="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-extrabold text-xs border border-indigo-200 flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-indigo-600" />
                         {new Date(item.date).toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" })}
@@ -339,10 +436,24 @@ export default function RehearsalManagerPage() {
                         <strong>Nội dung ráp:</strong> {item.content}
                       </p>
                     )}
+
+                    {/* RSVP Preview Counts */}
+                    <div className="flex items-center gap-2 text-xs font-bold pt-1">
+                      <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md flex items-center gap-1">
+                        <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>{goingCount} đi</span>
+                      </span>
+                      {busyCount > 0 && (
+                        <span className="text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-md flex items-center gap-1">
+                          <UserX className="w-3.5 h-3.5 text-rose-600" />
+                          <span>{busyCount} bận</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Right: Attendance Stats & Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     
                     {/* Attendance Pill */}
                     <div className="text-right pr-2 hidden sm:block">
@@ -356,12 +467,25 @@ export default function RehearsalManagerPage() {
                       )}
                     </div>
 
+                    {/* Dedicated Detail / Admin Page Navigation Button (F8 / R3) */}
+                    <Link
+                      href={`/rehearsals/${item._id}`}
+                      className="px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#F27024] font-bold text-xs flex items-center gap-1.5 transition-colors border border-orange-200 shadow-xs"
+                      title="Xem chi tiết & Quản lý buổi tập"
+                    >
+                      <Layers className="w-4 h-4" />
+                      <span>{isAdmin ? "Quản lý & Điểm danh" : canGenerateQR ? "Quản lý & QR" : "Chi tiết"}</span>
+                    </Link>
+
                     {/* QR Code Action for Admin & Manager */}
-                    {canManage && (
+                    {canGenerateQR && (
                       <button
                         onClick={() => handleOpenQRModal(item)}
-                        className="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-                        title="Tạo mã QR & Token điểm danh"
+                        disabled={isPast}
+                        className={`px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer ${
+                          isPast ? "opacity-50 pointer-events-none cursor-not-allowed" : ""
+                        }`}
+                        title={isPast ? "Buổi tập đã kết thúc - Mã QR đã khóa" : "Tạo mã QR & Token điểm danh"}
                       >
                         <QrCode className="w-4 h-4" />
                         <span>Mã QR</span>
@@ -371,14 +495,21 @@ export default function RehearsalManagerPage() {
                     {/* Check In Button for Members */}
                     <Link
                       href={`/checkin?rehearsalId=${item._id}`}
-                      className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                      aria-disabled={isPast}
+                      tabIndex={isPast ? -1 : undefined}
+                      onClick={(e) => {
+                        if (isPast) e.preventDefault();
+                      }}
+                      className={`px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition-colors ${
+                        isPast ? "opacity-50 pointer-events-none cursor-not-allowed" : ""
+                      }`}
                     >
                       <Camera className="w-4 h-4 text-indigo-600" />
                       <span>Điểm danh</span>
                     </Link>
 
-                    {/* Toggle Attendance Details (Admin & Manager) */}
-                    {canManage && (
+                    {/* Toggle Attendance Details (Admin only) */}
+                    {isAdmin && (
                       <button
                         onClick={() => toggleExpand(item)}
                         className={`px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer border ${
@@ -393,8 +524,8 @@ export default function RehearsalManagerPage() {
                       </button>
                     )}
 
-                    {/* Delete Rehearsal */}
-                    {canManage && (
+                    {/* Delete Rehearsal (Admin only) */}
+                    {isAdmin && (
                       <button
                         onClick={() => handleDelete(item._id)}
                         className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors cursor-pointer"
@@ -407,8 +538,88 @@ export default function RehearsalManagerPage() {
                   </div>
                 </div>
 
-                {/* Expanded Attendance Matrix (Admin & Manager) */}
-                {isExpanded && canManage && (
+                {/* Member RSVP Status & Action Bar (F10 / R2) */}
+                <div className="px-5 sm:px-6 py-3 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-600">RSVP của bạn:</span>
+                    {myResponse?.status === "going" ? (
+                      <span className="px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Tham gia được</span>
+                      </span>
+                    ) : myResponse?.status === "busy" ? (
+                      <span
+                        className="px-2.5 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-extrabold flex items-center gap-1"
+                        title={myResponse.note || "Báo bận"}
+                      >
+                        <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                        <span>Báo bận{myResponse.note ? `: "${myResponse.note}"` : ""}</span>
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-lg bg-slate-200/80 text-slate-600 border border-slate-300 text-xs font-bold flex items-center gap-1">
+                        <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Chưa phản hồi</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Member RSVP Buttons */}
+                  <div
+                    className={`flex items-center gap-1.5 ${
+                      isPast ? "opacity-50 pointer-events-none" : ""
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      disabled={isPast || submittingRsvpId === item._id}
+                      onClick={() => handleRsvp(item._id, "going")}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 transition cursor-pointer ${
+                        myResponse?.status === "going"
+                          ? "bg-emerald-600 text-white shadow-xs"
+                          : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
+                      }`}
+                    >
+                      <CheckCircle2 size={13} />
+                      <span>Đi được</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isPast || submittingRsvpId === item._id}
+                      onClick={() => {
+                        setRsvpModalRehearsal(item);
+                        setRsvpBusyNote(myResponse?.status === "busy" ? myResponse.note || "" : "");
+                        setShowRsvpModal(true);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 transition cursor-pointer ${
+                        myResponse?.status === "busy"
+                          ? "bg-rose-600 text-white shadow-xs"
+                          : "bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200"
+                      }`}
+                    >
+                      <XCircle size={13} />
+                      <span>Bận</span>
+                    </button>
+
+                    {myResponse && myResponse.status !== "none" && (
+                      <button
+                        type="button"
+                        disabled={isPast || submittingRsvpId === item._id}
+                        onClick={() => handleRsvp(item._id, "none")}
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 bg-slate-200/60 hover:bg-slate-200 transition cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                    )}
+
+                    {submittingRsvpId === item._id && (
+                      <Loader className="w-3.5 h-3.5 animate-spin text-slate-500 ml-1" />
+                    )}
+                  </div>
+                </div>
+
+                {/* Expanded Attendance Matrix (Admin only) */}
+                {isExpanded && isAdmin && (
                   <div className="border-t border-slate-200 bg-slate-50/60 p-5 sm:p-6 space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
@@ -416,19 +627,26 @@ export default function RehearsalManagerPage() {
                         <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-900">
                           Bảng Điểm Danh Buổi Tập
                         </h4>
+                        {isPast && (
+                          <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                            Đã khóa (buổi tập đã kết thúc)
+                          </span>
+                        )}
                       </div>
                       
                       <button
                         onClick={() => handleSaveAttendance(item._id)}
-                        disabled={savingAttendance}
-                        className="ui-button-primary text-xs py-2 px-3.5 flex items-center gap-1.5"
+                        disabled={savingAttendance || isPast}
+                        className={`ui-button-primary text-xs py-2 px-3.5 flex items-center gap-1.5 ${
+                          isPast ? "opacity-50 pointer-events-none cursor-not-allowed" : ""
+                        }`}
                       >
                         {savingAttendance ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                         <span>Lưu Điểm Danh</span>
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 ${isPast ? "opacity-60 pointer-events-none" : ""}`}>
                       {editingAttendance.map((m) => {
                         const memberId = m.user?._id || m._id;
                         const fullName = m.user?.fullName || "Thành viên";
@@ -436,18 +654,26 @@ export default function RehearsalManagerPage() {
 
                         return (
                           <div key={memberId} className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2.5">
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="font-bold text-xs text-slate-900 truncate">{fullName}</span>
-                              {instrument && (
-                                <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                                  {instrument}
-                                </span>
-                              )}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {m.status === "pending" && (
+                                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                                    Chưa điểm danh
+                                  </span>
+                                )}
+                                {instrument && (
+                                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                                    {instrument}
+                                  </span>
+                                )}
+                              </div>
                             </div>
 
                             <div className="ios-segmented-container p-0.5 grid grid-cols-4 gap-0.5 text-[11px] font-bold">
                               <button
                                 type="button"
+                                disabled={isPast}
                                 onClick={() => changeStatus(memberId, "present")}
                                 className={`ios-segmented-item py-1 text-center font-bold cursor-pointer transition-all ${
                                   m.status === "present"
@@ -455,10 +681,11 @@ export default function RehearsalManagerPage() {
                                     : "text-slate-600 hover:text-slate-900"
                                 }`}
                               >
-                                Đúng giờ
+                                Có mặt
                               </button>
                               <button
                                 type="button"
+                                disabled={isPast}
                                 onClick={() => changeStatus(memberId, "late")}
                                 className={`ios-segmented-item py-1 text-center font-bold cursor-pointer transition-all ${
                                   m.status === "late"
@@ -466,10 +693,11 @@ export default function RehearsalManagerPage() {
                                     : "text-slate-600 hover:text-slate-900"
                                 }`}
                               >
-                                Đi muộn
+                                Đi trễ
                               </button>
                               <button
                                 type="button"
+                                disabled={isPast}
                                 onClick={() => changeStatus(memberId, "absent")}
                                 className={`ios-segmented-item py-1 text-center font-bold cursor-pointer transition-all ${
                                   m.status === "absent"
@@ -481,14 +709,15 @@ export default function RehearsalManagerPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => changeStatus(memberId, "pending")}
+                                disabled={isPast}
+                                onClick={() => changeStatus(memberId, "excused")}
                                 className={`ios-segmented-item py-1 text-center font-bold cursor-pointer transition-all ${
-                                  m.status === "pending"
-                                    ? "bg-slate-700 text-white shadow-xs font-black"
+                                  m.status === "excused"
+                                    ? "bg-sky-600 text-white shadow-xs font-black"
                                     : "text-slate-600 hover:text-slate-900"
                                 }`}
                               >
-                                Chờ
+                                Phép
                               </button>
                             </div>
 
@@ -578,13 +807,13 @@ export default function RehearsalManagerPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="ui-button-secondary flex-1 text-xs"
+                  className="ui-button-secondary flex-1 text-xs cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="ui-button-primary flex-1 text-xs"
+                  className="ui-button-primary flex-1 text-xs cursor-pointer"
                 >
                   Tạo Lịch Tập
                 </button>
@@ -621,12 +850,20 @@ export default function RehearsalManagerPage() {
                 <Loader className="w-8 h-8 text-indigo-400 animate-spin" />
               ) : (
                 <div className="space-y-2 text-center">
-                  <div className="w-36 h-36 mx-auto bg-white p-2 rounded-xl flex items-center justify-center">
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(getCheckInUrl())}`}
-                      alt="QR Code"
-                      className="w-full h-full object-contain"
-                    />
+                  <div className="w-36 h-36 mx-auto bg-white p-2 rounded-xl flex items-center justify-center overflow-hidden">
+                    {!qrImageError && getCheckInUrl() ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(getCheckInUrl())}`}
+                        alt="QR Code"
+                        onError={() => setQrImageError(true)}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <div className="text-[11px] text-slate-600 font-bold text-center px-2">
+                        Không tải được ảnh QR. Dùng mã token bên dưới để điểm danh.
+                      </div>
+                    )}
                   </div>
                   <span className="text-[10px] text-slate-400 font-mono block">
                     Mã làm mới mỗi 60s
@@ -636,27 +873,99 @@ export default function RehearsalManagerPage() {
             </div>
 
             {/* Token String Display & Copy */}
-            <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-mono font-bold text-slate-800 truncate mr-2">
-                {qrToken || "Đang tạo token..."}
-              </span>
+            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 flex items-center justify-between shadow-xs">
+              <div className="flex flex-col text-left">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Mã điểm danh (8 ký tự)
+                </span>
+                <span className="text-lg font-mono font-black text-slate-900 tracking-wider">
+                  {qrToken || "ĐANG TẠO..."}
+                </span>
+              </div>
               <button
                 onClick={() => copyToClipboard(qrToken, "token")}
-                className="p-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-700 cursor-pointer"
-                title="Sao chép Token"
+                className="px-3 py-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
+                title="Sao chép Mã Token"
               >
-                {copiedToken ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedToken ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-emerald-600 font-bold">Đã chép</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Sao chép mã</span>
+                  </>
+                )}
               </button>
             </div>
 
             {/* Send Link Button */}
             <button
               onClick={() => copyToClipboard(getCheckInUrl(), "link")}
-              className="w-full ui-button-primary text-xs py-2.5 flex items-center justify-center gap-2"
+              className="w-full ui-button-primary text-xs py-2.5 flex items-center justify-center gap-2 cursor-pointer"
             >
               {copiedLink ? <Check size={14} /> : <ExternalLink size={14} />}
               <span>{copiedLink ? "Đã sao chép link!" : "Sao Chép Link Gửi Zalo"}</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* MEMBER RSVP BUSY REASON MODAL */}
+      {showRsvpModal && rsvpModalRehearsal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="ui-card w-full max-w-md p-6 space-y-4 rounded-3xl shadow-2xl animate-scale-in">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <XCircle className="w-5 h-5 text-rose-600" />
+                <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
+                  Báo Bận / Vắng Mặt
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRsvpModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-500 font-medium">
+              Buổi tập ngày {new Date(rsvpModalRehearsal.date).toLocaleDateString("vi-VN")} lúc {rsvpModalRehearsal.time} tại {rsvpModalRehearsal.location}.
+            </p>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Lý do báo vắng (tùy chọn):</label>
+              <textarea
+                rows={3}
+                placeholder="Ví dụ: Kẹt lịch học quân sự, trùng show diễn, việc gia đình..."
+                value={rsvpBusyNote}
+                onChange={(e) => setRsvpBusyNote(e.target.value)}
+                className="ui-input w-full text-xs sm:text-sm resize-none"
+              />
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowRsvpModal(false)}
+                className="ui-button-secondary flex-1 text-xs py-2.5 cursor-pointer"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                disabled={submittingRsvpId === rsvpModalRehearsal._id}
+                onClick={() => handleRsvp(rsvpModalRehearsal._id, "busy", rsvpBusyNote)}
+                className="ui-button-primary flex-1 text-xs py-2.5 bg-rose-600 hover:bg-rose-700 border-rose-600 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {submittingRsvpId === rsvpModalRehearsal._id ? <Loader className="w-3.5 h-3.5 animate-spin" /> : null}
+                <span>Xác Nhận Báo Bận</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

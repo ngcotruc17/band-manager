@@ -3,6 +3,7 @@
 import React, { useContext, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { io, Socket } from "socket.io-client";
 import { AuthContext } from "../context/AuthContext";
 import api from "../services/api";
 import { 
@@ -80,9 +81,53 @@ export default function Navbar() {
 
     loadNotis();
     const interval = setInterval(loadNotis, 25000);
+
+    const handleNotificationsUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ id?: string; all?: boolean }>).detail;
+      if (detail?.all) {
+        setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+        setUnreadCount(0);
+      } else if (detail?.id) {
+        setNotifications(prev => {
+          const next = prev.map(n => (n._id === detail.id ? { ...n, isRead: true } : n));
+          setUnreadCount(next.filter(n => !n.isRead).length);
+          return next;
+        });
+      } else {
+        loadNotis();
+      }
+    };
+    window.addEventListener("notifications:updated", handleNotificationsUpdated);
+
+    let socket: Socket | null = null;
+    if (user && typeof window !== "undefined") {
+      const token = localStorage.getItem("token");
+      if (token) {
+        const baseApiUrl = api.defaults.baseURL || "http://localhost:5000/api";
+        const socketUrl = baseApiUrl.replace(/\/api\/?$/, "");
+        socket = io(socketUrl, {
+          auth: { token },
+          transports: ["websocket", "polling"]
+        });
+        socket.on("notification:new", (noti: NotificationItem) => {
+          if (!isMounted || !noti?._id) return;
+          setNotifications(prev => {
+            if (prev.some(n => n._id === noti._id)) return prev;
+            const next = [{ ...noti, isRead: Boolean(noti.isRead) }, ...prev].slice(0, 20);
+            setUnreadCount(next.filter(n => !n.isRead).length);
+            return next;
+          });
+        });
+      }
+    }
+
     return () => {
       isMounted = false;
       clearInterval(interval);
+      window.removeEventListener("notifications:updated", handleNotificationsUpdated);
+      if (socket) {
+        socket.disconnect();
+      }
     };
   }, [user]);
 
@@ -134,14 +179,15 @@ export default function Navbar() {
   }, [isNotiOpen, isMenuOpen]);
 
   // Close dropdown and drawer on route change
-  const [prevPath, setPrevPath] = useState(pathname);
-  if (pathname !== prevPath) {
-    setPrevPath(pathname);
-    setOpenDropdown(null);
-    setIsMenuOpen(false);
-    setIsNotiOpen(false);
-    setIsProfileOpen(false);
-  }
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setOpenDropdown(null);
+      setIsMenuOpen(false);
+      setIsNotiOpen(false);
+      setIsProfileOpen(false);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pathname]);
 
   if (!user || pathname === "/change-password" || pathname === "/login" || pathname === "/register") return null;
 
@@ -248,6 +294,9 @@ export default function Navbar() {
         await api.put(`/notifications/${noti._id}/read`);
         setNotifications(prev => prev.map(n => n._id === noti._id ? { ...n, isRead: true } : n));
         setUnreadCount(prev => Math.max(0, prev - 1));
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("notifications:updated", { detail: { id: noti._id } }));
+        }
       }
       setIsNotiOpen(false);
       if (noti.link) router.push(noti.link);
@@ -261,6 +310,9 @@ export default function Navbar() {
       await api.put(`/notifications/read-all`);
       setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
       setUnreadCount(0);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("notifications:updated", { detail: { all: true } }));
+      }
     } catch (error) {
       console.error(error);
     }

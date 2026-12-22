@@ -7,7 +7,9 @@ import {
   generateQRToken, 
   checkin, 
   getLeaderboard,
-  requestGPSBypass
+  requestGPSBypass,
+  getRehearsalById,
+  rsvpRehearsal
 } from '../controllers/rehearsal.controller';
 import { protect, admin, canManageShows } from '../middleware/auth';
 
@@ -18,9 +20,12 @@ router.get('/leaderboard', protect, getLeaderboard);
 
 router.get('/', protect, getRehearsals);
 router.post('/', protect, admin, createRehearsal);
+router.get('/:id', protect, getRehearsalById);
+router.post('/:id/rsvp', protect, rsvpRehearsal);
 router.put('/:id/attendance', protect, admin, updateAttendance);
 router.delete('/:id', protect, admin, deleteRehearsal);
 router.get('/:id/qr-token', protect, canManageShows, generateQRToken);
+router.post('/checkin', protect, checkin);
 router.post('/:id/checkin', protect, checkin);
 router.post('/:id/gps-bypass', protect, requestGPSBypass);
 

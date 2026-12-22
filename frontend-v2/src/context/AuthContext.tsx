@@ -41,6 +41,7 @@ export interface LoginResponse {
 }
 
 interface AxiosErrorLike {
+  message?: string;
   response?: {
     status?: number;
     data?: {
@@ -223,7 +224,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       } catch (error: unknown) {
         if (!isCancelled) {
           const axiosError = error as AxiosErrorLike;
-          console.error("Lỗi xác thực:", axiosError.response?.data?.message);
+          const errorMessage =
+            axiosError.response?.data?.message ||
+            axiosError.message ||
+            "Phiên đăng nhập hết hạn hoặc không thể xác thực";
+          console.warn("Xác thực phiên thất bại:", errorMessage);
           localStorage.removeItem("token");
           setUser(null);
           if (axiosError.response?.status === 403) {

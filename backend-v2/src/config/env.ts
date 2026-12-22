@@ -23,21 +23,32 @@ const parseOrigins = (rawOrigins?: string): string[] => {
   return parsed.length > 0 ? parsed : defaults;
 };
 
+export const DEFAULT_JWT_SECRET = 'mat_khau_bi_mat_cua_ban_123456';
+
+export const getJwtSecret = (): string => process.env.JWT_SECRET || DEFAULT_JWT_SECRET;
+
 export const env: EnvConfig = {
   PORT: Number(process.env.PORT) || 5000,
   MONGO_URI: process.env.MONGO_URI || 'mongodb://localhost:27017/band-booking',
-  JWT_SECRET: process.env.JWT_SECRET || 'mat_khau_bi_mat_cua_ban_123456',
+  JWT_SECRET: getJwtSecret(),
   WEBHOOK_SECRET: process.env.WEBHOOK_SECRET || '',
   CORS_ALLOWED_ORIGINS: parseOrigins(process.env.CORS_ALLOWED_ORIGINS),
   IS_PRODUCTION: process.env.NODE_ENV === 'production'
 };
 
 export const validateEnv = (): void => {
-  if (env.IS_PRODUCTION && env.JWT_SECRET === 'mat_khau_bi_mat_cua_ban_123456') {
-    console.warn('⚠️ WARNING: Using default JWT_SECRET in production mode! Set process.env.JWT_SECRET.');
+  const isProd = process.env.NODE_ENV === 'production';
+  const currentJwtSecret = process.env.JWT_SECRET || '';
+  const isUsingDefaultSecret = !currentJwtSecret || currentJwtSecret === DEFAULT_JWT_SECRET;
+
+  if (isProd && isUsingDefaultSecret) {
+    if (process.env.STRICT_ENV === 'true') {
+      throw new Error('FATAL: JWT_SECRET must be set to a strong non-default value in production when STRICT_ENV=true.');
+    }
+    console.error('🚨 CRITICAL SECURITY WARNING: Using default JWT_SECRET in production mode! Set process.env.JWT_SECRET and STRICT_ENV=true on Render immediately.');
   }
 
-  if (!env.WEBHOOK_SECRET) {
+  if (!process.env.WEBHOOK_SECRET) {
     console.warn('ℹ️ INFO: WEBHOOK_SECRET is empty. Bank webhook requests will strictly require authentication key.');
   }
 };

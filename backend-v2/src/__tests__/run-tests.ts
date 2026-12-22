@@ -10,6 +10,9 @@ import { runShowTests } from './show.test';
 import { runWebhookTests } from './webhook.test';
 import { runAuthMiddlewareTests } from './auth-middleware.test';
 import { runClientPureTests } from './client-pure.test';
+import { runRehearsalMgmtTests } from './rehearsal-mgmt.test';
+import { runQaRemediationTests } from './qa-remediation.test';
+import { runSecurityHardeningTests } from './security-hardening.test';
 
 async function main() {
   console.log("==================================================");
@@ -27,6 +30,9 @@ async function main() {
     { name: "5. Bank Webhook & Currency Sanitization Suite", run: runWebhookTests },
     { name: "6. Auth Middleware & Role Guards Suite", run: runAuthMiddlewareTests },
     { name: "7. Client Pure Domain Logic & Transposition Suite", run: runClientPureTests },
+    { name: "8. Rehearsal RSVP, In-App Notifications, Single Retrieval & Past Lock Suite (Tiers 1-4)", run: runRehearsalMgmtTests },
+    { name: "9. QA Remediation Regression Suite (R1-R5)", run: runQaRemediationTests },
+    { name: "10. Security Hardening Regression Suite (P1-P3)", run: runSecurityHardeningTests },
   ];
 
   let totalSuites = 0;

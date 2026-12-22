@@ -1,13 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useCallback } from "react";
 import api from "../../services/api";
 import { AuthContext } from "../../context/AuthContext";
-import { 
-  Bell, Send, Users, User, Mail, FileText, Loader, 
-  CheckCircle, Info, Trash2, Calendar, AlertTriangle, 
-  Sparkles, CheckSquare, MessageSquare, ArrowRight
-} from "lucide-react";
+import { Bell, Send, Loader, ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
 
 interface NotificationItem {
@@ -52,22 +48,22 @@ export default function NotificationsHubPage() {
     try {
       const res = await api.get("/notifications");
       setNotifications(res.data || []);
-    } catch (err) {
+    } catch {
       toast.error("Lỗi nạp thông báo");
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchMembers = async () => {
+  const fetchMembers = useCallback(async () => {
     if (user?.role !== "admin") return;
     try {
       const res = await api.get("/users");
-      setMembers((res.data || []).filter((m: Member) => m.isApproved));
+      setMembers((res.data || []).filter((m: Member & { status?: string }) => m.isApproved && m.status !== "banned"));
     } catch {
       // Ignore
     }
-  };
+  }, [user?.role]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -78,15 +74,30 @@ export default function NotificationsHubPage() {
       fetchMembers();
     };
     initData();
+
+    const handleSync = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ id?: string; all?: boolean }>).detail;
+      if (detail?.all) {
+        setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+      } else if (detail?.id) {
+        setNotifications(prev => prev.map(n => (n._id === detail.id ? { ...n, isRead: true } : n)));
+      }
+    };
+    window.addEventListener("notifications:updated", handleSync);
+
     return () => {
       isCancelled = true;
+      window.removeEventListener("notifications:updated", handleSync);
     };
-  }, [user]);
+  }, [user, fetchMembers]);
 
   const handleMarkAsRead = async (id: string) => {
     try {
       await api.put(`/notifications/${id}/read`);
       setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("notifications:updated", { detail: { id } }));
+      }
       toast.success("Đã đánh dấu đã đọc");
     } catch {
       toast.error("Lỗi cập nhật");
@@ -97,6 +108,9 @@ export default function NotificationsHubPage() {
     try {
       await api.put("/notifications/read-all");
       setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("notifications:updated", { detail: { all: true } }));
+      }
       toast.success("Đã đánh dấu đã đọc tất cả");
     } catch {
       toast.error("Lỗi cập nhật");

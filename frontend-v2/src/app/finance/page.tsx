@@ -1,6 +1,6 @@
 "use client";
  
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useCallback } from "react";
 import { AuthContext } from "../../context/AuthContext";
 import api from '../../services/api';
 import { 
@@ -54,7 +54,7 @@ export default function FinanceV2() {
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
  
   // Nạp dữ liệu tài chính từ API
-  const fetchFinanceData = async () => {
+  const fetchFinanceData = useCallback(async () => {
     try {
       const res = await api.get("/finance");
       setTransactions(res.data.transactions || []);
@@ -70,7 +70,7 @@ export default function FinanceV2() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
  
   useEffect(() => {
     let isCancelled = false;
@@ -83,7 +83,7 @@ export default function FinanceV2() {
     return () => {
       isCancelled = true;
     };
-  }, [user]);
+  }, [user, fetchFinanceData]);
  
   // Xử lý nộp hóa đơn phát sinh chi phí
   const handleUploadInvoice = async (e: React.FormEvent) => {

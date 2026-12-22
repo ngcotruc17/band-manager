@@ -1,6 +1,6 @@
 "use client";
  
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useCallback } from "react";
 import api from '../services/api';
 import { AuthContext } from "../context/AuthContext";
 import { AudioContext } from "../context/AudioContext";
@@ -10,6 +10,7 @@ import {
   Calendar, Check, ChevronDown
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { copyTextToClipboard } from "../utils/clipboard";
 
 interface Song {
   _id: string;
@@ -121,7 +122,7 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
   const [savingSetlist, setSavingSetlist] = useState(false);
   const [plannerSearchTerm, setPlannerSearchTerm] = useState("");
 
-  const fetchShows = async () => {
+  const fetchShows = useCallback(async () => {
     if (user?.role !== "admin") return;
     setLoadingShows(true);
     try {
@@ -135,7 +136,7 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
     } finally {
       setLoadingShows(false);
     }
-  };
+  }, [user?.role]);
 
   const handleSelectShow = async (showId: string) => {
     setSelectedShowId(showId);
@@ -237,7 +238,7 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
     }
   };
 
-  const handleCopyToClipboard = () => {
+  const handleCopyToClipboard = async () => {
     if (!selectedShow || plannerSetlist.length === 0) {
       toast.error("Không có gì để sao chép!");
       return;
@@ -259,8 +260,12 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
     text += `----------------------------------------\n`;
     text += `FPTU BAND - Chúc anh em biểu diễn tốt!`;
 
-    navigator.clipboard.writeText(text);
-    toast.success("Đã sao chép setlist gửi Zalo!");
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
+      toast.success("Đã sao chép setlist gửi Zalo!");
+    } else {
+      toast.error("Không thể sao chép tự động trên trình duyệt này!");
+    }
   };
 
   // Nạp dữ liệu ban đầu
@@ -276,7 +281,7 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
     return () => {
       isCancelled = true;
     };
-  }, [user]);
+  }, [user, fetchShows]);
 
   // Bộ lọc cho Kho Beat/Sheet (Tab 1)
   const filteredSongs = songs.filter(s =>
@@ -358,24 +363,24 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
           </div>
 
           {/* 🍏 iOS Segmented Control Chọn Phân Hệ */}
-          <div className="ios-segmented-container w-full md:w-auto self-start md:self-auto shrink-0">
+          <div className="ios-segmented-container w-full md:w-auto flex self-stretch md:self-auto shrink-0 max-w-full">
             <button
               onClick={() => setSubTab("library")}
-              className={`ios-segmented-item flex-1 md:flex-none justify-center ${
+              className={`ios-segmented-item flex-1 md:flex-none justify-center min-w-0 px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs whitespace-nowrap transition-all ${
                 subTab === "library" ? "active" : ""
               }`}
             >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Kho Beat & Sheet ({songs.length})</span>
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Kho Beat & Sheet ({songs.length})</span>
             </button>
             <button
               onClick={() => setSubTab("repertoire")}
-              className={`ios-segmented-item flex-1 md:flex-none justify-center ${
+              className={`ios-segmented-item flex-1 md:flex-none justify-center min-w-0 px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs whitespace-nowrap transition-all ${
                 subTab === "repertoire" ? "active" : ""
               }`}
             >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Danh Mục Repertoire</span>
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Danh Mục Repertoire</span>
             </button>
           </div>
         </div>
@@ -385,21 +390,21 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
               <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Tài nguyên beat & sheet phục vụ tập luyện</span>
               
-              <div className="flex items-center gap-3 w-full md:w-auto">
-                <div className="relative flex-1 md:w-80 flex items-center">
+              <div className="flex items-center gap-2 sm:gap-3 w-full md:w-auto min-w-0">
+                <div className="relative flex-1 min-w-0 md:w-80 flex items-center">
                   <div className="absolute left-4 flex items-center pointer-events-none text-slate-400">
                     <Search size={18} />
                   </div>
                   <input
-                    className="w-full pl-12 pr-4 py-3.5 rounded-2xl border border-slate-200 bg-white shadow-sm focus:ring-2 ring-indigo-500 outline-none text-slate-800 font-semibold transition text-sm"
+                    className="w-full min-w-0 pl-12 pr-4 py-3.5 rounded-2xl border border-slate-200 bg-white shadow-sm focus:ring-2 ring-indigo-500 outline-none text-slate-800 font-semibold transition text-sm"
                     placeholder="Tìm bài hát, tone, điệu..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
                 </div>
                 {user?.role === "admin" && (
-                  <button onClick={() => setShowUploadModal(true)} className="bg-slate-900 hover:bg-black text-white px-5 py-3.5 rounded-2xl font-bold shadow-lg transition flex items-center gap-2 whitespace-nowrap active:scale-[0.98] text-xs uppercase tracking-wider">
-                    <Plus size={18} /> <span>Thêm Bài Mới</span>
+                  <button onClick={() => setShowUploadModal(true)} className="bg-slate-900 hover:bg-black text-white px-3.5 sm:px-5 py-3.5 rounded-2xl font-bold shadow-lg transition flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 active:scale-[0.98] text-xs uppercase tracking-wider">
+                    <Plus size={18} className="shrink-0" /> <span>Thêm Bài Mới</span>
                   </button>
                 )}
               </div>
@@ -483,23 +488,23 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
           <div className="space-y-6 animate-fade-in">
             {/* Thanh điều hướng Repertoire subTab */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 print:hidden">
-              <div className="flex bg-slate-100/80 p-1 rounded-xl border border-slate-200 w-full md:w-auto">
+              <div className="flex bg-slate-100/80 p-1 rounded-xl border border-slate-200 w-full md:w-auto max-w-full">
                 <button
                   onClick={() => setRepertoireTab("catalog")}
-                  className={`flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wide transition ${
+                  className={`flex-1 md:flex-initial min-w-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-lg font-bold text-[11px] sm:text-xs uppercase tracking-normal sm:tracking-wide transition whitespace-nowrap ${
                     repertoireTab === "catalog" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
-                  <Layers size={14} /> Tra cứu mục lục
+                  <Layers size={14} className="shrink-0" /> <span className="truncate">Tra cứu mục lục</span>
                 </button>
                 {user?.role === "admin" && (
                   <button
                     onClick={() => setRepertoireTab("planner")}
-                    className={`flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wide transition ${
+                    className={`flex-1 md:flex-initial min-w-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-lg font-bold text-[11px] sm:text-xs uppercase tracking-normal sm:tracking-wide transition whitespace-nowrap ${
                       repertoireTab === "planner" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
                     }`}
                   >
-                    <ClipboardCheck size={14} /> Soạn Setlist Show
+                    <ClipboardCheck size={14} className="shrink-0" /> <span className="truncate">Soạn Setlist Show</span>
                   </button>
                 )}
               </div>
@@ -519,37 +524,37 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
               <div className="space-y-6">
                 
                 {/* Thống kê nhanh */}
-                <div className="grid grid-cols-3 gap-6 print:hidden">
-                  <div className="bg-white p-5 rounded-3xl border border-slate-200/50 shadow-sm flex items-center gap-4 hover:shadow-md transition">
-                    <div className="bg-indigo-50 text-indigo-600 p-3 rounded-2xl"><Music size={18} /></div>
-                    <div>
-                      <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Mục lục bài</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6 print:hidden">
+                  <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/50 shadow-sm flex items-center gap-3 sm:gap-4 hover:shadow-md transition min-w-0">
+                    <div className="bg-indigo-50 text-indigo-600 p-2.5 sm:p-3 rounded-2xl shrink-0"><Music size={18} /></div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider truncate">Mục lục bài</p>
                       <p className="text-lg font-black text-slate-800">{totalSongs}</p>
                     </div>
                   </div>
 
-                  <div className="bg-white p-5 rounded-3xl border border-slate-200/50 shadow-sm flex items-center gap-4 hover:shadow-md transition">
-                    <div className="bg-rose-50 text-rose-500 p-3 rounded-2xl"><FileText size={18} /></div>
-                    <div>
-                      <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Có Sheet nhạc</p>
+                  <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/50 shadow-sm flex items-center gap-3 sm:gap-4 hover:shadow-md transition min-w-0">
+                    <div className="bg-rose-50 text-rose-500 p-2.5 sm:p-3 rounded-2xl shrink-0"><FileText size={18} /></div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider truncate">Có Sheet nhạc</p>
                       <p className="text-lg font-black text-slate-800">{songsWithSheet}</p>
                     </div>
                   </div>
 
-                  <div className="bg-white p-5 rounded-3xl border border-slate-200/50 shadow-sm flex items-center gap-4 hover:shadow-md transition">
-                    <div className="bg-amber-50 text-amber-500 p-3 rounded-2xl"><HelpCircle size={18} /></div>
-                    <div>
-                      <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Tone chủ đạo</p>
-                      <p className="text-xs font-black text-slate-800 truncate max-w-[140px]">{getMostPopularTone()}</p>
+                  <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/50 shadow-sm flex items-center gap-3 sm:gap-4 hover:shadow-md transition min-w-0">
+                    <div className="bg-amber-50 text-amber-500 p-2.5 sm:p-3 rounded-2xl shrink-0"><HelpCircle size={18} /></div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider truncate">Tone chủ đạo</p>
+                      <p className="text-xs font-black text-slate-800 truncate">{getMostPopularTone()}</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Bản in Repertoire */}
-                <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-8 md:p-12 print:shadow-none print:border-none print:p-0">
+                <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-4 sm:p-8 md:p-12 print:shadow-none print:border-none print:p-0">
                   <div className="text-center mb-8 border-b-2 border-slate-200 pb-6">
                     <Music size={36} className="mx-auto text-[#F27024] mb-2"/>
-                    <h2 className="text-3xl font-black text-slate-900 uppercase tracking-widest print:text-black">FPTU BAND</h2>
+                    <h2 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase tracking-widest print:text-black">FPTU BAND</h2>
                     <p className="text-slate-500 font-bold tracking-widest mt-1 uppercase text-xs print:text-black">Bộ Môn & Phòng CTSV Trường ĐH FPT TP.HCM - Official Repertoire</p>
                   </div>
 
@@ -568,30 +573,30 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
                           
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-3 print-grid">
                             {groupedSongs[letter].map(song => (
-                              <div key={song._id} className="flex justify-between items-center group border-b border-slate-100 border-dashed pb-2">
-                                <div className="flex items-center gap-2">
+                              <div key={song._id} className="flex justify-between items-center gap-2 group border-b border-slate-100 border-dashed pb-2 min-w-0">
+                                <div className="flex items-center gap-2 min-w-0 flex-1">
                                   {song.beatUrl ? (
                                     <button 
                                       onClick={() => playTrack(song.beatUrl || "", song.title || song.name)}
-                                      className="text-slate-400 hover:text-indigo-600 p-1 rounded-lg hover:bg-slate-100 transition print:hidden animate-fade-in"
+                                      className="text-slate-400 hover:text-indigo-600 p-1 rounded-lg hover:bg-slate-100 transition print:hidden animate-fade-in shrink-0"
                                     >
                                       <PlayCircle size={15} className={currentTrack?.url?.includes(song.beatUrl || "") && isPlaying ? "text-indigo-600 animate-pulse" : ""} />
                                     </button>
                                   ) : (
-                                    <div className="w-5 h-5 print:hidden"></div>
+                                    <div className="w-5 h-5 shrink-0 print:hidden"></div>
                                   )}
                                   
-                                  <span className="font-bold text-slate-800 print:text-black">
+                                  <span className="font-bold text-slate-800 print:text-black truncate">
                                     {song.title || song.name}
                                   </span>
 
                                   {song.sheetUrl && (
-                                    <a href={getFileUrl(song.sheetUrl)} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-rose-500 p-0.5 print:hidden transition">
+                                    <a href={getFileUrl(song.sheetUrl)} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-rose-500 p-0.5 print:hidden transition shrink-0">
                                       <FileText size={12} />
                                     </a>
                                   )}
                                 </div>
-                                {song.note && <span className="text-xs text-slate-500 italic font-bold">{song.note}</span>}
+                                {song.note && <span className="text-xs text-slate-500 italic font-bold shrink-0 max-w-[40%] truncate">{song.note}</span>}
                               </div>
                             ))}
                           </div>

@@ -2,10 +2,17 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IAttendance {
   user: mongoose.Types.ObjectId;
-  status: 'present' | 'late' | 'absent' | 'pending';
+  status: 'present' | 'late' | 'absent' | 'excused' | 'pending';
   fine: number;
   checkInTime?: Date;
   method?: 'qr' | 'face' | 'manual';
+}
+
+export interface IRehearsalResponse {
+  user: mongoose.Types.ObjectId;
+  status: 'going' | 'busy' | 'none';
+  note?: string;
+  updatedAt?: Date;
 }
 
 export interface IRehearsal extends Document {
@@ -14,6 +21,7 @@ export interface IRehearsal extends Document {
   location: string;
   content?: string;
   attendance: IAttendance[];
+  responses: IRehearsalResponse[];
   
   // Nâng cấp v2.0
   gpsLocation?: {
@@ -41,12 +49,23 @@ const rehearsalSchema = new Schema<IRehearsal>({
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     status: { 
       type: String, 
-      enum: ['present', 'late', 'absent', 'pending'], 
+      enum: ['present', 'late', 'absent', 'excused', 'pending'], 
       default: 'pending' 
     },
     fine: { type: Number, default: 0 },
     checkInTime: { type: Date },
     method: { type: String, enum: ['qr', 'face', 'manual'], default: 'manual' }
+  }],
+  
+  responses: [{
+    user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    status: { 
+      type: String, 
+      enum: ['going', 'busy', 'none'], 
+      default: 'none' 
+    },
+    note: { type: String, default: '' },
+    updatedAt: { type: Date, default: Date.now }
   }],
   
   // Nâng cấp v2.0

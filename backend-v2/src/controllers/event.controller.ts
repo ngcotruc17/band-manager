@@ -44,6 +44,16 @@ export const getEventDetail = async (req: AuthenticatedRequest, res: Response): 
   }
 };
 
+const toPublicUploadPath = (file?: Express.Multer.File): string | null => {
+  if (!file) return null;
+  if (file.filename) return `uploads/${file.filename}`;
+  const normalized = (file.path || '').replace(/\\/g, '/');
+  const idx = normalized.lastIndexOf('/uploads/');
+  if (idx !== -1) return normalized.slice(idx + 1);
+  if (normalized.startsWith('uploads/')) return normalized;
+  return normalized || null;
+};
+
 export const addSongToEvent = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const { title, name, note } = req.body;
@@ -55,8 +65,8 @@ export const addSongToEvent = async (req: AuthenticatedRequest, res: Response): 
     }
 
     const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
-    const sheetUrl = files && files['sheet'] ? files['sheet'][0].path.replace(/\\/g, "/") : null;
-    const beatUrl = files && files['beat'] ? files['beat'][0].path.replace(/\\/g, "/") : null;
+    const sheetUrl = toPublicUploadPath(files?.['sheet']?.[0]);
+    const beatUrl = toPublicUploadPath(files?.['beat']?.[0]);
     
     const newSong = new Song({ 
       title: songName, 

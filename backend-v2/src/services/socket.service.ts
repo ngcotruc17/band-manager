@@ -1,7 +1,7 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HTTPServer } from 'http';
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env';
+import { getJwtSecret } from '../config/env';
 
 export class SocketService {
   private static io: SocketIOServer | null = null;
@@ -28,7 +28,7 @@ export class SocketService {
           return next(new Error('Authentication error: Invalid or missing token'));
         }
 
-        const decoded = jwt.verify(token, env.JWT_SECRET);
+        const decoded = jwt.verify(token, getJwtSecret());
         (socket as any).user = decoded;
         return next();
       } catch (err) {
@@ -39,6 +39,11 @@ export class SocketService {
 
     this.io.on('connection', (socket: Socket) => {
       console.log(`🔌 Thiết bị kết nối WebSocket: ${socket.id}`);
+
+      const userId = (socket as any).user?.id;
+      if (userId) {
+        socket.join(`user_${userId}`);
+      }
 
       // 1. Nhạc công hoặc Admin tham gia vào phòng diễn của Show cụ thể
       socket.on('live-show:join', (showId: string) => {
