@@ -257,8 +257,7 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
       text += `[${index + 1}] ${item.title} ${item.note ? `(${item.note})` : ""}\n`;
     });
     
-    text += `----------------------------------------\n`;
-    text += `FPTU BAND - Chúc anh em biểu diễn tốt!`;
+    text += `----------------------------------------`;
 
     const ok = await copyTextToClipboard(text);
     if (ok) {

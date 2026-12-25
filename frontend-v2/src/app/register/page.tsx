@@ -4,6 +4,8 @@ import React, { useState, useRef, useEffect, useContext } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AuthContext } from "../../context/AuthContext";
+import { GoogleLogin } from "@react-oauth/google";
+import { GOOGLE_CLIENT_ID } from "../../components/GoogleAuthWrapper";
 import api from "../../services/api";
 import { 
   UserPlus, Mail, Lock, User, X, CheckSquare, Square,
@@ -12,7 +14,7 @@ import {
 import toast from "react-hot-toast";
 
 export default function Register() {
-  const { user, loading: authLoading } = useContext(AuthContext);
+  const { user, loading: authLoading, loginWithGoogle } = useContext(AuthContext);
   const router = useRouter();
 
   const [formData, setFormData] = useState({
@@ -83,6 +85,26 @@ export default function Register() {
       const errMsg = errorObj.response?.data?.message || "Lỗi tạo tài khoản";
       toast.error(errMsg, { id: toastId });
       setShowTerms(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleRegister = async (credential?: string) => {
+    if (!credential) {
+      toast.error("Không nhận được mã xác thực từ Google!");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await loginWithGoogle(credential);
+      if (res?.token) {
+        router.push("/dashboard");
+      } else if (res?.pendingApproval) {
+        router.push("/login");
+      }
+    } catch {
+      // Toast error handled in AuthContext
     } finally {
       setLoading(false);
     }
@@ -256,6 +278,31 @@ export default function Register() {
             <ArrowRight size={16} />
           </button>
         </form>
+
+        {GOOGLE_CLIENT_ID && (
+          <div className="space-y-3 pt-1">
+            <div className="relative flex items-center justify-center">
+              <div className="w-full border-t border-slate-200" />
+              <span className="absolute bg-white/95 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Hoặc đăng ký nhanh với
+              </span>
+            </div>
+            <div className="w-full flex justify-center overflow-hidden">
+              <GoogleLogin
+                onSuccess={(credentialResponse) => {
+                  handleGoogleRegister(credentialResponse.credential);
+                }}
+                onError={() => {
+                  toast.error("Đăng ký bằng Google bị hủy hoặc gặp lỗi!");
+                }}
+                shape="pill"
+                size="large"
+                theme="outline"
+                text="signup_with"
+              />
+            </div>
+          </div>
+        )}
 
         <div className="text-center text-xs font-medium text-slate-500 pt-2.5 border-t border-slate-100">
           Đã có tài khoản?{" "}

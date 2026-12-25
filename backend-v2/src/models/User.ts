@@ -26,6 +26,11 @@ export interface IUser extends Document {
   failedLoginAttempts?: number;
   lockUntil?: Date | null;
   tokenVersion?: number;
+
+  // Google Sign-In metadata
+  googleId?: string;
+  avatar?: string;
+  authProvider?: 'local' | 'google' | 'both';
   
   // Nâng cấp v2.0
   walletBalance: number;
@@ -73,6 +78,11 @@ const userSchema = new Schema<IUser>({
   failedLoginAttempts: { type: Number, default: 0 },
   lockUntil: { type: Date, default: null },
   tokenVersion: { type: Number, default: 0 },
+
+  // Google Sign-In metadata
+  googleId: { type: String, unique: true, sparse: true },
+  avatar: { type: String, default: '' },
+  authProvider: { type: String, enum: ['local', 'google', 'both'], default: 'local' },
   
   // Nâng cấp v2.0
   walletBalance: { type: Number, default: 0 },

@@ -1,10 +1,41 @@
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import { OAuth2Client } from 'google-auth-library';
 import User from '../models/User';
 import { NotificationService } from '../services/notification.service';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { getJwtSecret } from '../config/env';
+import { getJwtSecret, getGoogleClientId, getGoogleAllowedDomains } from '../config/env';
+
+export interface GoogleProfilePayload {
+  sub: string;
+  email: string;
+  email_verified: boolean;
+  name?: string;
+  picture?: string;
+}
+
+export type GoogleTokenVerifier = (idToken: string, clientId: string) => Promise<GoogleProfilePayload | null>;
+
+const defaultGoogleTokenVerifier: GoogleTokenVerifier = async (idToken, clientId) => {
+  const client = new OAuth2Client(clientId);
+  const ticket = await client.verifyIdToken({ idToken, audience: clientId });
+  const payload = ticket.getPayload();
+  if (!payload || !payload.sub || !payload.email) return null;
+  return {
+    sub: payload.sub,
+    email: payload.email,
+    email_verified: Boolean(payload.email_verified),
+    name: payload.name,
+    picture: payload.picture,
+  };
+};
+
+let googleTokenVerifier: GoogleTokenVerifier = defaultGoogleTokenVerifier;
+
+export const setGoogleTokenVerifier = (fn: GoogleTokenVerifier | null): void => {
+  googleTokenVerifier = fn || defaultGoogleTokenVerifier;
+};
 
 export const generateToken = (id: any, tokenVersion: number = 0): string => {
   return jwt.sign({ id, tokenVersion }, getJwtSecret(), { expiresIn: '30d' });
@@ -208,6 +239,164 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     });
   } catch (error: any) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+export const googleLogin = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const credential = req.body?.credential;
+    if (typeof credential !== 'string' || !credential.trim()) {
+      res.status(400).json({ success: false, message: "Thiếu mã xác thực Google (credential)!" });
+      return;
+    }
+
+    const clientId = getGoogleClientId();
+    if (!clientId) {
+      res.status(503).json({ success: false, message: "Tính năng đăng nhập Google chưa được cấu hình trên máy chủ!" });
+      return;
+    }
+
+    let payload: GoogleProfilePayload | null = null;
+    try {
+      payload = await googleTokenVerifier(credential.trim(), clientId);
+    } catch {
+      res.status(401).json({ success: false, message: "Mã xác thực Google không hợp lệ hoặc đã hết hạn!" });
+      return;
+    }
+
+    if (!payload || !payload.sub || !payload.email) {
+      res.status(401).json({ success: false, message: "Mã xác thực Google không hợp lệ hoặc đã hết hạn!" });
+      return;
+    }
+
+    if (!payload.email_verified) {
+      res.status(403).json({ success: false, message: "Email Google của bạn chưa được xác minh!" });
+      return;
+    }
+
+    const normalizedEmail = payload.email.trim().toLowerCase();
+    const allowedDomains = getGoogleAllowedDomains();
+    if (allowedDomains.length > 0) {
+      const emailDomain = normalizedEmail.split('@')[1] || '';
+      if (!allowedDomains.includes(emailDomain)) {
+        res.status(403).json({
+          success: false,
+          message: "Chỉ cho phép đăng nhập bằng email thuộc tên miền được cấp phép!"
+        });
+        return;
+      }
+    }
+
+    const escapedEmail = normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existingUser = await User.findOne({
+      $or: [
+        { googleId: payload.sub },
+        { email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } }
+      ]
+    });
+
+    if (existingUser) {
+      if (existingUser.status === 'banned') {
+        res.status(403).json({ success: false, message: "Tài khoản của bạn đã bị khóa" });
+        return;
+      }
+
+      const isApprovedAndActive = Boolean(
+        existingUser.isApproved ||
+        existingUser.role === 'admin' ||
+        existingUser.role === 'system' ||
+        (existingUser as any).isActive ||
+        existingUser.status === 'active'
+      );
+
+      if (!isApprovedAndActive) {
+        res.status(403).json({
+          success: false,
+          pendingApproval: true,
+          message: "Tài khoản của bạn đang chờ quản trị viên phê duyệt"
+        });
+        return;
+      }
+
+      existingUser.googleId = payload.sub;
+      existingUser.authProvider =
+        !existingUser.authProvider || existingUser.authProvider === 'local'
+          ? 'both'
+          : existingUser.authProvider;
+      if (!existingUser.avatar && payload.picture) {
+        existingUser.avatar = payload.picture;
+      }
+      existingUser.isApproved = true;
+      existingUser.isActive = true;
+      existingUser.status = 'active';
+      existingUser.failedLoginAttempts = 0;
+      existingUser.lockUntil = null;
+      await existingUser.save();
+
+      res.status(200).json({
+        _id: existingUser._id,
+        username: existingUser.username,
+        fullName: existingUser.fullName,
+        email: existingUser.email,
+        role: existingUser.role,
+        avatar: existingUser.avatar,
+        token: generateToken(existingUser._id, existingUser.tokenVersion ?? 0),
+        mustChangePassword: existingUser.mustChangePassword
+      });
+      return;
+    }
+
+    // Tạo tài khoản mới ở trạng thái chờ duyệt khi email Google chưa tồn tại
+    const emailPrefix = normalizedEmail.split('@')[0] || 'member';
+    const baseUsername = emailPrefix.replace(/[^a-z0-9._-]/g, '') || 'member';
+    let finalUsername = baseUsername;
+    const usernameExists = await User.findOne({ username: finalUsername });
+    if (usernameExists) {
+      finalUsername = `${baseUsername}_${crypto.randomBytes(2).toString('hex')}`;
+    }
+
+    const randomInternalPassword = crypto.randomBytes(32).toString('hex');
+    const newUser = await User.create({
+      fullName: (payload.name || baseUsername).trim(),
+      username: finalUsername,
+      email: normalizedEmail,
+      phone: '',
+      password: randomInternalPassword,
+      role: 'student',
+      status: 'pending',
+      isApproved: false,
+      isActive: false,
+      mustChangePassword: false,
+      instrument: 'Chưa phân công',
+      googleId: payload.sub,
+      avatar: payload.picture || '',
+      authProvider: 'google'
+    });
+
+    try {
+      await NotificationService.notifyAdmins({
+        message: `Thành viên mới đăng ký qua Google: ${newUser.fullName} (${normalizedEmail}). Đang chờ bạn duyệt!`,
+        link: '/members',
+        type: 'warning'
+      });
+    } catch {
+      // Không làm gián đoạn phản hồi đăng ký nếu dịch vụ thông báo tạm lỗi
+    }
+
+    res.status(202).json({
+      success: true,
+      pendingApproval: true,
+      _id: newUser._id,
+      fullName: newUser.fullName,
+      username: newUser.username,
+      email: newUser.email,
+      role: newUser.role,
+      status: newUser.status,
+      isApproved: newUser.isApproved,
+      message: "Đăng ký bằng Google thành công! Tài khoản của bạn đang chờ quản trị viên phê duyệt."
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: "Lỗi Server: " + error.message });
   }
 };
 

@@ -29,7 +29,8 @@ Monorepo gồm 2 ứng dụng TypeScript độc lập:
 4. **QR & PII Redaction**: Ẩn `qrToken` trên `/api/rehearsals`, `/api/rehearsals/:id` và `/api/dashboard`; ẩn `email`/`phone` của thành viên khác đối với Member thường.
 5. **Upload Validation**: Kiểm tra chéo MIME type và allowlist đuôi file (`.pdf`, `.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, `.webm`, `.flac`), lưu đường dẫn tương đối (`uploads/<filename>`).
 6. **Strict Bank Webhook**: Yêu cầu `WEBHOOK_SECRET` và chống xử lý trùng lặp bằng `transactionId` unique.
-7. **HTTP Hardening**: `helmet`, `express-rate-limit` (`/api/`: 300 req/15p, `/api/auth/login|register`: 50 req/15p), `trust proxy: 1` và CORS whitelist động.
+7. **HTTP Hardening**: `helmet`, `express-rate-limit` (`/api/`: 300 req/15p, `/api/auth/login|register|google`: 50 req/15p), `trust proxy: 1` và CORS whitelist động.
+8. **Google Sign-In (ID Token Flow)**: Xác thực trực tiếp chữ ký Google ID Token ở Backend bằng `google-auth-library`, bắt buộc `email_verified`, hỗ trợ giới hạn tên miền `GOOGLE_ALLOWED_DOMAINS`, tự liên kết `googleId` cho tài khoản cũ cùng email, tài khoản Google mới tự động ở trạng thái `pending` chờ Admin duyệt.
 
 ---
 
@@ -43,6 +44,14 @@ JWT_SECRET=<your_strong_random_jwt_secret>
 STRICT_ENV=true
 WEBHOOK_SECRET=<your_bank_webhook_secret_key>
 CORS_ALLOWED_ORIGINS=http://localhost:3000,https://fptuband.vercel.app
+GOOGLE_CLIENT_ID=<your_google_oauth_web_client_id>.apps.googleusercontent.com
+# Tùy chọn: giới hạn domain (để trống = cho phép mọi tài khoản Google đã xác minh)
+GOOGLE_ALLOWED_DOMAINS=
+```
+
+Và trong `frontend-v2/.env.local` (hoặc Vercel Environment Variables):
+```env
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=<your_google_oauth_web_client_id>.apps.googleusercontent.com
 ```
 
 > **Lưu ý Production (Render)**: Luôn cấu hình `JWT_SECRET` mạnh và `STRICT_ENV=true` để server fail-fast nếu thiếu secret. Endpoint keep-alive cho Cronjob (mỗi 10–14 phút): `GET https://band-manager-s9tm.onrender.com/api/ping`.
@@ -61,7 +70,7 @@ npm run dev:frontend
 npm run build:backend
 npm run build:frontend
 
-# Kiểm thử tự động Backend (10 Suites)
+# Kiểm thử tự động Backend (11 Suites)
 npm run test:backend
 
 # Kiểm tra Frontend Lint & Typecheck

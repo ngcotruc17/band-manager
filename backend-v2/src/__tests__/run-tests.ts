@@ -13,6 +13,7 @@ import { runClientPureTests } from './client-pure.test';
 import { runRehearsalMgmtTests } from './rehearsal-mgmt.test';
 import { runQaRemediationTests } from './qa-remediation.test';
 import { runSecurityHardeningTests } from './security-hardening.test';
+import { runGoogleAuthTests } from './google-auth.test';
 
 async function main() {
   console.log("==================================================");
@@ -33,6 +34,7 @@ async function main() {
     { name: "8. Rehearsal RSVP, In-App Notifications, Single Retrieval & Past Lock Suite (Tiers 1-4)", run: runRehearsalMgmtTests },
     { name: "9. QA Remediation Regression Suite (R1-R5)", run: runQaRemediationTests },
     { name: "10. Security Hardening Regression Suite (P1-P3)", run: runSecurityHardeningTests },
+    { name: "11. Google Sign-In (ID Token Flow) Regression Suite", run: runGoogleAuthTests },
   ];
 
   let totalSuites = 0;

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { 
   register, 
   login, 
+  googleLogin,
   adminCreateUser, 
   changePasswordFirstTime, 
   getMe, 
@@ -17,6 +18,7 @@ const router = Router();
 // Routes công khai (Public)
 router.post('/register', register);
 router.post('/login', login);
+router.post('/google', googleLogin);
 
 // Routes yêu cầu đăng nhập (Authenticated)
 router.get('/me', protect, getMe);

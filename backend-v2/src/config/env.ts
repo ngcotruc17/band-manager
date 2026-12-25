@@ -7,6 +7,8 @@ export interface EnvConfig {
   JWT_SECRET: string;
   WEBHOOK_SECRET: string;
   CORS_ALLOWED_ORIGINS: string[];
+  GOOGLE_CLIENT_ID: string;
+  GOOGLE_ALLOWED_DOMAINS: string[];
   IS_PRODUCTION: boolean;
 }
 
@@ -27,12 +29,22 @@ export const DEFAULT_JWT_SECRET = 'mat_khau_bi_mat_cua_ban_123456';
 
 export const getJwtSecret = (): string => process.env.JWT_SECRET || DEFAULT_JWT_SECRET;
 
+export const getGoogleClientId = (): string => (process.env.GOOGLE_CLIENT_ID || '').trim();
+
+export const getGoogleAllowedDomains = (): string[] =>
+  (process.env.GOOGLE_ALLOWED_DOMAINS || '')
+    .split(',')
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+
 export const env: EnvConfig = {
   PORT: Number(process.env.PORT) || 5000,
   MONGO_URI: process.env.MONGO_URI || 'mongodb://localhost:27017/band-booking',
   JWT_SECRET: getJwtSecret(),
   WEBHOOK_SECRET: process.env.WEBHOOK_SECRET || '',
   CORS_ALLOWED_ORIGINS: parseOrigins(process.env.CORS_ALLOWED_ORIGINS),
+  GOOGLE_CLIENT_ID: getGoogleClientId(),
+  GOOGLE_ALLOWED_DOMAINS: getGoogleAllowedDomains(),
   IS_PRODUCTION: process.env.NODE_ENV === 'production'
 };
 

@@ -33,6 +33,9 @@ export interface LoginCredentials {
 export interface LoginResponse {
   token: string;
   mustChangePassword?: boolean;
+  pendingApproval?: boolean;
+  message?: string;
+  avatar?: string;
   _id?: string;
   username?: string;
   fullName?: string;
@@ -61,6 +64,7 @@ interface AuthContextType {
   updateUser: (updatedUser: Partial<UserProfile>) => void;
   refreshUser: () => Promise<void>;
   login: (formData: LoginCredentials) => Promise<LoginResponse>;
+  loginWithGoogle: (credential: string) => Promise<LoginResponse>;
   logout: (broadcast?: boolean) => void;
 }
 
@@ -71,6 +75,7 @@ export const AuthContext = createContext<AuthContextType>({
   updateUser: () => {},
   refreshUser: async () => {},
   login: async () => ({ token: "" }),
+  loginWithGoogle: async () => ({ token: "" }),
   logout: () => {},
 });
 
@@ -288,6 +293,52 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const loginWithGoogle = async (credential: string): Promise<LoginResponse> => {
+    setLoading(true);
+    try {
+      const res = await api.post<LoginResponse & UserProfile>("/auth/google", { credential });
+
+      if (res.data?.pendingApproval || !res.data?.token) {
+        toast.success(
+          res.data?.message || "Đăng ký bằng Google thành công! Tài khoản đang chờ quản trị viên phê duyệt."
+        );
+        return res.data;
+      }
+
+      localStorage.setItem("token", res.data.token);
+      const userProfile = res.data as unknown as UserProfile;
+      setUser(userProfile);
+      toast.success("Đăng nhập bằng Google thành công!");
+
+      try {
+        authChannelRef.current?.postMessage({
+          type: "LOGIN",
+          token: res.data.token,
+          user: userProfile,
+          timestamp: Date.now(),
+        });
+      } catch (err) {
+        console.error("Lỗi broadcast LOGIN (Google):", err);
+      }
+
+      return res.data;
+    } catch (err: unknown) {
+      const axiosError = err as AxiosErrorLike;
+      let errMsg = "Không thể đăng nhập bằng Google";
+      if (axiosError.response?.data?.message) {
+        errMsg = axiosError.response.data.message;
+      } else if (!axiosError.response) {
+        errMsg = "Không thể kết nối đến máy chủ backend (lỗi mạng hoặc CORS). Vui lòng thử lại sau vài giây!";
+      } else if (axiosError.response.status && axiosError.response.status >= 500) {
+        errMsg = `Máy chủ đang gặp sự cố (${axiosError.response.status}). Vui lòng kiểm tra lại log hệ thống!`;
+      }
+      toast.error(errMsg);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const logout = useCallback((broadcast: boolean = true) => {
     localStorage.removeItem("token");
     setUser(null);
@@ -305,7 +356,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, setUser, updateUser, refreshUser, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, setUser, updateUser, refreshUser, login, loginWithGoogle, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );

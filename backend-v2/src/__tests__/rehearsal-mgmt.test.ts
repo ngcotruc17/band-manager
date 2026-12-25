@@ -413,19 +413,27 @@ export const runRehearsalMgmtTests = async (): Promise<{ passed: boolean; detail
   // Test 20: isRehearsalPast evaluates false for future date
   assert(isRehearsalPast(new Date(2035, 5, 10), "19:00 - 21:00") === false, "T1-F7.2: isRehearsalPast evaluates false for future date (2035)");
 
-  // Test 21: isRehearsalPast uses end time in time range
-  const today = new Date();
-  const futureHour = Math.min(23, today.getHours() + 1);
-  const futureTimeRange = `08:00 - ${futureHour.toString().padStart(2, '0')}:59`;
-  assert(isRehearsalPast(today, futureTimeRange) === false, "T1-F7.3: isRehearsalPast evaluates false while today's end time range has not elapsed");
+  // Test 21: isRehearsalPast uses end time in time range (timezone-safe UTC+7)
+  const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+  const twoHoursAhead = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const twoHoursAheadVn = new Date(twoHoursAhead.getTime() + VN_OFFSET_MS);
+  const futureH = twoHoursAheadVn.getUTCHours();
+  const futureM = twoHoursAheadVn.getUTCMinutes();
+  const futureStartH = Math.max(0, futureH - 1);
+  const futureTimeRange = `${futureStartH.toString().padStart(2, '0')}:00 - ${futureH.toString().padStart(2, '0')}:${futureM.toString().padStart(2, '0')}`;
+  assert(isRehearsalPast(twoHoursAhead, futureTimeRange) === false, "T1-F7.3: isRehearsalPast evaluates false while today's end time range has not elapsed");
 
-  // Test 22: isRehearsalPast handles single time defaulting to start + 2 hours
-  const pastHour = Math.max(0, today.getHours() - 3);
-  const passedSingleTime = `${pastHour.toString().padStart(2, '0')}:00`;
-  assert(isRehearsalPast(today, passedSingleTime) === true, "T1-F7.4: isRehearsalPast evaluates true for single start time whose 2-hour duration has passed");
+  // Test 22: isRehearsalPast handles single time defaulting to start + 2 hours (timezone-safe UTC+7)
+  const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  const threeHoursAgoVn = new Date(threeHoursAgo.getTime() + VN_OFFSET_MS);
+  const pastH = threeHoursAgoVn.getUTCHours();
+  const pastM = threeHoursAgoVn.getUTCMinutes();
+  const passedSingleTime = `${pastH.toString().padStart(2, '0')}:${pastM.toString().padStart(2, '0')}`;
+  assert(isRehearsalPast(threeHoursAgo, passedSingleTime) === true, "T1-F7.4: isRehearsalPast evaluates true for single start time whose 2-hour duration has passed");
 
-  // Test 23: isRehearsalPast handles empty time defaulting to 23:59:00
-  assert(isRehearsalPast(today, "") === false, "T1-F7.5: isRehearsalPast evaluates false for today with empty time (defaults to 23:59)");
+  // Test 23: isRehearsalPast handles empty time defaulting to 23:59:00 (safe near midnight)
+  const safeToday = new Date(Date.now() + 2 * 60 * 1000);
+  assert(isRehearsalPast(safeToday, "") === false, "T1-F7.5: isRehearsalPast evaluates false for today with empty time (defaults to 23:59)");
 
   // Test 24: rsvpRehearsal rejected on past rehearsal (400)
   const reqPastRsvp = createMockRequest({

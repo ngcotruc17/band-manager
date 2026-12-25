@@ -2,7 +2,7 @@
 
 ## Test Runner
 - Command: `npm --prefix backend-v2 test`
-- Expected: all tests pass with exit code 0 (10/10 Suites Passed, 256/256 Test Cases Passed)
+- Expected: all tests pass with exit code 0 (11/11 Suites Passed, 268/268 Test Cases Passed)
 
 ## Build Validation
 - Backend Build: `npm --prefix backend-v2 run build` (tsc, exit code 0)
@@ -15,7 +15,7 @@
 | 2. Boundary & Corner | 25 | Edge cases, past date rejection, invalid status, unauthenticated, non-string safety |
 | 3. Cross-Feature | 12 | Pairwise combinations, state transitions (going/busy/none), multi-member concurrency |
 | 4. Real-World Application | 5 | End-to-end full scenarios (creation, RSVP, QR check-in, past lock, zero regression) |
-| **Total** | **256** | **100% Pass Rate across 10 Suites** |
+| **Total** | **268** | **100% Pass Rate across 11 Suites** |
 
 ## Feature Checklist
 | Feature | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Status |
@@ -43,3 +43,4 @@
 - **Suite 8**: Rehearsal RSVP, In-App Notifications, Single Retrieval & Past Lock Suite (71 tests, covers Tiers 1-4)
 - **Suite 9**: QA Remediation Regression Suite (18 tests covering R1-R5 security, RBAC, IDOR, server-side fines, Asia/Ho_Chi_Minh timezone & overnight lock)
 - **Suite 10**: Security Hardening Regression Suite (18 tests covering P1-P3: `POST /api/finance` admin RBAC & validation, Dashboard `qrToken` redaction, `STRICT_ENV` fail-fast `JWT_SECRET`, upload MIME+extension allowlist & relative paths, `user.controller` self-protection & `tokenVersion` revocation)
+- **Suite 11**: Google Sign-In (ID Token Flow) Regression Suite (12 tests covering `POST /api/auth/google`, `email_verified`, `GOOGLE_ALLOWED_DOMAINS`, account linking, lockout reset, RBAC blocks, auto-register pending approval, admin notification & username collision handling)

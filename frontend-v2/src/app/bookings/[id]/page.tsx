@@ -230,8 +230,7 @@ export default function BookingDetail() {
       `Địa điểm: ${show.location}`,
       "----------------------------------",
       ...show.setlist.map((s, idx) => `${idx + 1}. ${s.title}${s.note ? ` (${s.note})` : ""}`),
-      "----------------------------------",
-      "FPTU BAND - Chúc anh em biểu diễn thành công!"
+      "----------------------------------"
     ];
     navigator.clipboard.writeText(lines.join("\n"));
     toast.success("Đã sao chép Setlist gửi Zalo!");
@@ -306,47 +305,53 @@ export default function BookingDetail() {
   );
 
   return (
-    <div className="min-h-screen p-3.5 sm:p-8 w-full max-w-full overflow-x-hidden">
-      
-      {/* HEADER: Back Button & Title */}
-      <div className="max-w-6xl mx-auto space-y-6 w-full min-w-0">
-        <button onClick={() => router.back()} className="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-indigo-600 ui-card px-4 py-2.5 rounded-2xl shadow-sm transition hover:scale-105 active:scale-95 cursor-pointer">
-          <ArrowLeft size={16}/> Quay lại
-        </button>
+    <div className="max-w-6xl mx-auto px-3.5 sm:px-6 pt-1 sm:pt-2 pb-6 space-y-5 w-full min-w-0 overflow-x-hidden">
+      {/* HEADER: Compact Top Bar + Show Hero Card */}
+      <div className="ui-card p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-100">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#F27024] bg-slate-50 hover:bg-orange-50 border border-slate-200/80 hover:border-orange-200 px-3 py-1.5 rounded-xl transition cursor-pointer shrink-0"
+            >
+              <ArrowLeft size={14} /> Quay lại
+            </button>
+            <span className="hidden sm:inline text-xs font-semibold text-slate-400 truncate">
+              Lịch diễn / <span className="text-slate-600">Chi tiết show</span>
+            </span>
+          </div>
 
-        <div className="ui-card p-6 md:p-8">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-            <div>
-              <div className="flex flex-wrap gap-2 mb-3">
-                 {show.status === 'pending' && <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5"><Clock size={12}/> Chờ duyệt show</span>}
-                 {show.status === 'confirmed' && !show.isRegistrationClosed && <span className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5"><CheckCircle size={12}/> Đang nhận đăng ký</span>}
-                 {show.status === 'confirmed' && show.isRegistrationClosed && <span className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5"><Lock size={12}/> Đã chốt sổ</span>}
-                 {show.status === 'completed' && <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5"><CheckSquare size={12}/> Đã hoàn thành</span>}
-              </div>
-              
-              <h1 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight leading-tight mb-4">{show.title}</h1>
-              
-              <div className="flex flex-wrap gap-4 text-slate-500 font-bold text-xs">
-                <span className="flex items-center gap-1.5"><Calendar className="text-indigo-600" size={16}/> {new Date(show.date).toLocaleDateString('vi-VN')}</span>
-                <span className="flex items-center gap-1.5"><Clock className="text-orange-500" size={16}/> {show.time}</span>
-                <span className="flex items-center gap-1.5"><MapPin className="text-blue-500" size={16}/> {show.location}</span>
-              </div>
+          <div className="flex flex-wrap gap-2">
+            {show.status === 'pending' && <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5"><Clock size={12}/> Chờ duyệt show</span>}
+            {show.status === 'confirmed' && !show.isRegistrationClosed && <span className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5"><CheckCircle size={12}/> Đang nhận đăng ký</span>}
+            {show.status === 'confirmed' && show.isRegistrationClosed && <span className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5"><Lock size={12}/> Đã chốt sổ</span>}
+            {show.status === 'completed' && <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5"><CheckSquare size={12}/> Đã hoàn thành</span>}
+          </div>
+        </div>
+
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight leading-tight mb-2.5">{show.title}</h1>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-slate-500 font-bold text-xs">
+              <span className="flex items-center gap-1.5"><Calendar className="text-indigo-600" size={16}/> {new Date(show.date).toLocaleDateString('vi-VN')}</span>
+              <span className="flex items-center gap-1.5"><Clock className="text-orange-500" size={16}/> {show.time}</span>
+              <span className="flex items-center gap-1.5"><MapPin className="text-blue-500" size={16}/> {show.location}</span>
             </div>
-            
-            <div className="bg-emerald-50 border border-emerald-100 p-5 rounded-2xl text-right md:min-w-[180px] shadow-sm">
-              <p className="text-emerald-700 text-[9px] font-bold uppercase tracking-widest mb-0.5">Cát-xê / người</p>
-              <p className="text-2xl font-black text-emerald-600">{(show.price || 0).toLocaleString()}đ</p>
-            </div>
+          </div>
+
+          <div className="bg-emerald-50 border border-emerald-100 px-5 py-3.5 rounded-2xl text-right w-full md:w-auto md:min-w-[180px] shadow-sm shrink-0">
+            <p className="text-emerald-700 text-[9px] font-bold uppercase tracking-widest mb-0.5">Cát-xê / người</p>
+            <p className="text-2xl font-black text-emerald-600">{(show.price || 0).toLocaleString()}đ</p>
           </div>
         </div>
       </div>
 
       {/* MAIN CONTENT - 2 COLUMNS LAYOUT */}
-      <div className="max-w-6xl mx-auto mt-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          
-          {/* LEFT COLUMN: Setlist & Participants */}
-          <div className="lg:col-span-2 space-y-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
+        
+        {/* LEFT COLUMN: Setlist & Participants */}
+        <div className="lg:col-span-2 space-y-5 sm:space-y-6">
             
             {/* 1. PARTICIPANTS LIST */}
             <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/60 shadow-sm">
@@ -578,7 +583,6 @@ export default function BookingDetail() {
             </div>
           </div>
 
-        </div>
       </div>
 
       {/* MODAL THÊM NHẠC THỦ CÔNG */}

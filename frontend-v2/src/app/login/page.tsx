@@ -4,6 +4,8 @@ import React, { useState, useContext, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthContext } from "../../context/AuthContext";
+import { GoogleLogin } from "@react-oauth/google";
+import { GOOGLE_CLIENT_ID } from "../../components/GoogleAuthWrapper";
 import { Music, Lock, User, ArrowRight, Loader, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -16,7 +18,7 @@ const getSafeRedirectPath = (rawRedirect: string | null): string => {
 };
 
 function LoginContent() {
-  const { login, user, loading } = useContext(AuthContext);
+  const { login, loginWithGoogle, user, loading } = useContext(AuthContext);
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTarget = getSafeRedirectPath(searchParams?.get("redirect") || null);
@@ -50,6 +52,28 @@ function LoginContent() {
         router.push("/change-password");
       } else {
         router.push(redirectTarget);
+      }
+    } catch {
+      // Toast error handled in AuthContext
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSuccess = async (credential?: string) => {
+    if (!credential) {
+      toast.error("Không nhận được mã xác thực từ Google!");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await loginWithGoogle(credential);
+      if (res?.token) {
+        if (res.mustChangePassword) {
+          router.push("/change-password");
+        } else {
+          router.push(redirectTarget);
+        }
       }
     } catch {
       // Toast error handled in AuthContext
@@ -148,6 +172,31 @@ function LoginContent() {
             )}
           </button>
         </form>
+
+        {GOOGLE_CLIENT_ID && (
+          <div className="space-y-3 pt-1">
+            <div className="relative flex items-center justify-center">
+              <div className="w-full border-t border-slate-200" />
+              <span className="absolute bg-white/95 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Hoặc tiếp tục với
+              </span>
+            </div>
+            <div className="w-full flex justify-center overflow-hidden">
+              <GoogleLogin
+                onSuccess={(credentialResponse) => {
+                  handleGoogleSuccess(credentialResponse.credential);
+                }}
+                onError={() => {
+                  toast.error("Đăng nhập Google bị hủy hoặc gặp lỗi!");
+                }}
+                shape="pill"
+                size="large"
+                theme="outline"
+                text="signin_with"
+              />
+            </div>
+          </div>
+        )}
 
         {/* Register Link */}
         <div className="text-center text-xs font-medium text-slate-500 pt-3 border-t border-slate-100">
