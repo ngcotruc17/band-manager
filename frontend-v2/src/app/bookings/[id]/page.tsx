@@ -4,6 +4,7 @@ import React, { useEffect, useState, useContext, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import api from '../../../services/api';
 import { AuthContext } from "../../../context/AuthContext";
+import { copyTextToClipboard } from "../../../utils/clipboard";
 import { 
   Calendar, Clock, MapPin, ArrowLeft, Music, 
   Lock, Unlock, Check, X, Plus, Search, FileText, ShieldCheck, Loader, CheckCircle, CheckSquare, Phone, Copy 
@@ -220,7 +221,7 @@ export default function BookingDetail() {
     }
   };
 
-  const handleCopySetlist = () => {
+  const handleCopySetlist = async () => {
     if (!show?.setlist || show.setlist.length === 0) {
       return toast.error("Chưa có bài hát nào trong setlist để sao chép!");
     }
@@ -232,8 +233,12 @@ export default function BookingDetail() {
       ...show.setlist.map((s, idx) => `${idx + 1}. ${s.title}${s.note ? ` (${s.note})` : ""}`),
       "----------------------------------"
     ];
-    navigator.clipboard.writeText(lines.join("\n"));
-    toast.success("Đã sao chép Setlist gửi Zalo!");
+    const ok = await copyTextToClipboard(lines.join("\n"));
+    if (ok) {
+      toast.success("Đã sao chép Setlist gửi Zalo!");
+    } else {
+      toast.error("Không thể sao chép tự động trên trình duyệt này!");
+    }
   };
 
   const getDownloadLink = (link?: string) => {
@@ -587,8 +592,8 @@ export default function BookingDetail() {
 
       {/* MODAL THÊM NHẠC THỦ CÔNG */}
       {showAddMusicModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md animate-fade-in">
-          <div className="bg-white/95 backdrop-blur-3xl rounded-[2rem] w-full max-w-md shadow-[0_25px_60px_-15px_rgba(15,23,42,0.25)] p-6 border border-white/80 animate-slide-up">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/40 backdrop-blur-md animate-fade-in">
+          <div className="bg-white/95 backdrop-blur-3xl rounded-[2rem] w-full max-w-[calc(100vw-1.5rem)] sm:max-w-md shadow-[0_25px_60px_-15px_rgba(15,23,42,0.25)] p-5 sm:p-6 border border-white/80 animate-slide-up">
             <div className="flex justify-between items-center border-b border-slate-100 pb-4 mb-4">
               <h3 className="font-black text-lg text-slate-800 flex items-center gap-2">
                 <Music className="text-indigo-600" size={20}/> Thêm nhạc vào Setlist
@@ -639,8 +644,8 @@ export default function BookingDetail() {
 
       {/* MODAL CHỌN NHẠC TỪ KHO */}
       {showLibraryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md animate-fade-in">
-          <div className="bg-white/95 backdrop-blur-3xl rounded-[2rem] w-full max-w-lg shadow-[0_25px_60px_-15px_rgba(15,23,42,0.25)] overflow-hidden border border-white/80 animate-slide-up">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/40 backdrop-blur-md animate-fade-in">
+          <div className="bg-white/95 backdrop-blur-3xl rounded-[2rem] w-full max-w-[calc(100vw-1.5rem)] sm:max-w-lg shadow-[0_25px_60px_-15px_rgba(15,23,42,0.25)] overflow-hidden border border-white/80 animate-slide-up">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
               <h3 className="font-black text-lg text-slate-800 flex items-center gap-2">
                 <Music className="text-indigo-600" size={20}/> Chọn từ Kho Beat & Sheet

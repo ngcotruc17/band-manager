@@ -1,8 +1,9 @@
 "use client";
  
-import React, { useState, useEffect, useContext, useRef } from "react";
+import React, { useState, useEffect, useContext, useRef, useCallback } from "react";
 import api from '../../services/api';
 import { AuthContext } from "../../context/AuthContext";
+import { copyTextToClipboard } from "../../utils/clipboard";
 import { 
   Users, Search, Key, Trash2, Shield, User, Mail, AlertTriangle, Loader, Phone,
   Bell, Send, FileText, HelpCircle, Bold, Italic, Underline, List, ListOrdered,
@@ -37,8 +38,8 @@ interface CredentialModalData {
 
 export default function MemberAndNotificationManager() {
   const { user } = useContext(AuthContext);
-  const canManage = user?.role === "admin" || user?.role === "manager";
   const isAdmin = user?.role === "admin";
+  const canViewMembers = user?.role === "admin" || user?.role === "lecturer";
   const [members, setMembers] = useState<Member[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | "pending" | "student" | "lecturer" | "admin">("all");
@@ -79,7 +80,11 @@ export default function MemberAndNotificationManager() {
   const [submittingNotification, setSubmittingNotification] = useState(false);
   const editorRef = useRef<HTMLDivElement | null>(null);
 
-  const fetchMembers = async () => {
+  const fetchMembers = useCallback(async () => {
+    if (!canViewMembers) {
+      setLoading(false);
+      return;
+    }
     try {
       const res = await api.get('/users');
       setMembers(res.data || []);
@@ -88,20 +93,24 @@ export default function MemberAndNotificationManager() {
     } finally { 
       setLoading(false); 
     }
-  };
+  }, [canViewMembers]);
 
   useEffect(() => { 
     let isCancelled = false;
     const initData = async () => {
       await Promise.resolve();
       if (isCancelled) return;
+      if (!canViewMembers) {
+        setLoading(false);
+        return;
+      }
       fetchMembers();
     };
     initData();
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [canViewMembers, fetchMembers]);
 
   const handleOpenApproveModal = (m: Member) => {
     setApprovingMember(m);
@@ -246,14 +255,18 @@ export default function MemberAndNotificationManager() {
     }
   };
 
-  const handleCopyPassword = (pwd: string) => {
-    navigator.clipboard.writeText(pwd);
+  const handleCopyPassword = async (pwd: string) => {
+    const ok = await copyTextToClipboard(pwd);
+    if (!ok) {
+      toast.error("Không thể sao chép tự động trên trình duyệt này!");
+      return;
+    }
     setCopiedPassword(true);
     toast.success("Đã sao chép mật khẩu!");
     setTimeout(() => setCopiedPassword(false), 2000);
   };
 
-  const handleCopyAllInfo = (data: CredentialModalData) => {
+  const handleCopyAllInfo = async (data: CredentialModalData) => {
     const roleLabels: Record<string, string> = {
       admin: "Quản trị viên",
       lecturer: "Giảng viên",
@@ -271,7 +284,11 @@ export default function MemberAndNotificationManager() {
 
 LƯU Ý BẢO MẬT: Khi đăng nhập lần đầu tiên vào hệ thống FPTU Band, bạn sẽ được yêu cầu đổi mật khẩu mới để bắt đầu sử dụng.`;
 
-    navigator.clipboard.writeText(text);
+    const ok = await copyTextToClipboard(text);
+    if (!ok) {
+      toast.error("Không thể sao chép tự động trên trình duyệt này!");
+      return;
+    }
     setCopiedAll(true);
     toast.success("Đã sao chép toàn bộ thông tin tài khoản!");
     setTimeout(() => setCopiedAll(false), 2000);
@@ -334,21 +351,35 @@ LƯU Ý BẢO MẬT: Khi đăng nhập lần đầu tiên vào hệ thống FPTU
 
   const approvedMembers = members.filter(m => m.isApproved);
 
+  if (!canViewMembers) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+        <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center mx-auto border border-rose-200">
+          <Shield size={30} />
+        </div>
+        <h2 className="text-xl font-black text-slate-900">Không có quyền truy cập</h2>
+        <p className="text-xs sm:text-sm text-slate-500 font-medium">
+          Trang danh sách nhân sự chỉ dành cho Quản trị viên và Giảng viên phụ trách.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen p-3.5 sm:p-8 w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen px-3.5 py-4 sm:p-8 w-full max-w-full overflow-x-hidden">
       <div className="max-w-7xl mx-auto space-y-6 w-full min-w-0">
         
         {/* HEADER HỆ THỐNG */}
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-slate-200/80 pb-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 flex items-center gap-3 tracking-tight">
-              <span className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#F27024] to-[#EA580C] text-white flex items-center justify-center shadow-md shadow-[#F27024]/25 border border-white/20">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-3xl font-black text-slate-900 flex items-center gap-3 tracking-tight">
+              <span className="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-tr from-[#F27024] to-[#EA580C] text-white flex items-center justify-center shadow-md shadow-[#F27024]/25 border border-white/20">
                 <Users size={20} />
               </span>
-              TRUNG TÂM NHÂN SỰ & THÀNH VIÊN FPTU BAND
+              <span className="truncate">THÀNH VIÊN FPTU BAND</span>
             </h1>
             <p className="text-xs text-slate-500 font-medium mt-1">
-              Quản lý nhân sự FPTU Band · Bộ môn & Phòng CTSV ĐH FPT TP.HCM, tạo tài khoản thành viên, phân quyền vai trò & điều phối kênh thông báo nội bộ
+              Quản lý thành viên, phân quyền vai trò & thông báo nội bộ FPTU Band.
             </p>
           </div>
 
@@ -365,8 +396,8 @@ LƯU Ý BẢO MẬT: Khi đăng nhập lần đầu tiên vào hệ thống FPTU
               </button>
             )}
 
-            {/* 🍏 iOS Segmented Control cho Admin & Cán bộ */}
-            {canManage && (
+            {/* 🍏 iOS Segmented Control cho Quản Trị Viên */}
+            {isAdmin && (
               <div className="ios-segmented-container w-full sm:w-auto self-stretch sm:self-auto shrink-0 no-scrollbar">
                 <button
                   type="button"
@@ -393,7 +424,7 @@ LƯU Ý BẢO MẬT: Khi đăng nhập lần đầu tiên vào hệ thống FPTU
           </div>
         </div>
 
-        {(adminTab === "list" || !canManage) && (
+        {(adminTab === "list" || !isAdmin) && (
           <div className="space-y-6 animate-fade-in w-full min-w-0">
             {/* Bộ lọc vai trò & Thanh tìm kiếm */}
             <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3">
@@ -581,8 +612,8 @@ LƯU Ý BẢO MẬT: Khi đăng nhập lần đầu tiên vào hệ thống FPTU
                       </div>
                     </div>
 
-                    {/* Actions (Admin & Manager) */}
-                    {canManage && user?._id !== m._id && (
+                    {/* Actions (Admin only) */}
+                    {isAdmin && user?._id !== m._id && (
                       <div className="pt-4 border-t border-slate-200 flex gap-2 items-center">
                         {!m.isApproved && (
                           <button
@@ -602,16 +633,14 @@ LƯU Ý BẢO MẬT: Khi đăng nhập lần đầu tiên vào hệ thống FPTU
                           <Key size={14} />
                           <span>Reset Pass</span>
                         </button>
-                        {user?.role === 'admin' && (
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(m._id, m.fullName)}
-                            className="p-2 rounded-xl bg-rose-50 text-rose-500 hover:bg-rose-500 hover:text-white border border-rose-100 transition cursor-pointer ml-auto"
-                            title="Xóa thành viên"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(m._id, m.fullName)}
+                          className="p-2 rounded-xl bg-rose-50 text-rose-500 hover:bg-rose-500 hover:text-white border border-rose-100 transition cursor-pointer ml-auto"
+                          title="Xóa thành viên"
+                        >
+                          <Trash2 size={15} />
+                        </button>
                       </div>
                     )}
                   </div>
@@ -621,7 +650,7 @@ LƯU Ý BẢO MẬT: Khi đăng nhập lần đầu tiên vào hệ thống FPTU
           </div>
         )}
 
-        {adminTab === "notify" && canManage && (
+        {adminTab === "notify" && isAdmin && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-fade-in">
             {/* Editor Soạn Thảo */}
             <div className="lg:col-span-2 ui-card p-6 md:p-8 space-y-6">
@@ -749,8 +778,8 @@ LƯU Ý BẢO MẬT: Khi đăng nhập lần đầu tiên vào hệ thống FPTU
 
       {/* MODAL 1: TẠO TÀI KHOẢN THÀNH VIÊN DÀNH CHO QUẢN TRỊ VIÊN */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-100 relative my-8 animate-scale-up">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-[calc(100vw-1.5rem)] sm:max-w-lg w-full p-5 sm:p-8 shadow-2xl border border-slate-100 relative my-8 animate-scale-up">
             <button
               type="button"
               onClick={() => setShowCreateModal(false)}
@@ -946,8 +975,8 @@ LƯU Ý BẢO MẬT: Khi đăng nhập lần đầu tiên vào hệ thống FPTU
 
       {/* MODAL 2: HIỂN THỊ THÔNG TIN TÀI KHOẢN VÀ MẬT KHẨU NGẪU NHIÊN VỪA CẤP */}
       {credentialModalData && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 relative my-8 animate-scale-up">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-[calc(100vw-1.5rem)] sm:max-w-md w-full p-5 sm:p-8 shadow-2xl border border-slate-100 relative my-8 animate-scale-up">
             <button
               type="button"
               onClick={() => setCredentialModalData(null)}
@@ -1068,8 +1097,8 @@ LƯU Ý BẢO MẬT: Khi đăng nhập lần đầu tiên vào hệ thống FPTU
       
       {/* Modal Phê Duyệt & Cấp Quyền Vai Trò */}
       {approvingMember && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-white/95 backdrop-blur-3xl max-w-md w-full overflow-hidden flex flex-col shadow-[0_25px_60px_-15px_rgba(15,23,42,0.25)] rounded-[2rem] border border-white/80 animate-slide-up">
+        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white/95 backdrop-blur-3xl max-w-[calc(100vw-1.5rem)] sm:max-w-md w-full overflow-hidden flex flex-col shadow-[0_25px_60px_-15px_rgba(15,23,42,0.25)] rounded-[2rem] border border-white/80 animate-slide-up">
             <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200">

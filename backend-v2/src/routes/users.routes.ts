@@ -1,15 +1,15 @@
 import { Router } from 'express';
 import { updateProfile, updateUserByAdmin, deleteUserByAdmin } from '../controllers/user.controller';
 import { getAllUsers, adminCreateUser } from '../controllers/auth.controller';
-import { protect, admin } from '../middleware/auth';
+import { protect, admin, canViewUsers } from '../middleware/auth';
 
 const router = Router();
 
 // Cập nhật profile (Mọi người dùng đã đăng nhập)
 router.put('/profile', protect, updateProfile);
 
-// Lấy danh sách thành viên (Chỉ Admin)
-router.get('/', protect, admin, getAllUsers);
+// Lấy danh sách thành viên (Admin xem đầy đủ; Giảng viên xem read-only đã ẩn PII)
+router.get('/', protect, canViewUsers, getAllUsers);
 
 // Admin tạo tài khoản thành viên mới
 router.post('/', protect, admin, adminCreateUser);

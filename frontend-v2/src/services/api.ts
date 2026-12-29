@@ -62,7 +62,10 @@ api.interceptors.response.use(
         localStorage.removeItem('token');
         if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
           const currentPath = `${window.location.pathname}${window.location.search}`;
-          const safeRedirect = currentPath.startsWith('/') && !currentPath.startsWith('//') && currentPath !== '/dashboard'
+          const isExcluded =
+            currentPath === '/dashboard' ||
+            currentPath.startsWith('/change-password');
+          const safeRedirect = currentPath.startsWith('/') && !currentPath.startsWith('//') && !isExcluded
             ? `?redirect=${encodeURIComponent(currentPath)}`
             : '';
           window.location.href = `/login${safeRedirect}`;

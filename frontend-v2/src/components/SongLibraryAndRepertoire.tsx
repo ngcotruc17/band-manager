@@ -344,7 +344,7 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
   };
 
   return (
-    <div className="min-h-screen p-4 sm:p-8 print:bg-white print:p-0">
+    <div className="min-h-screen px-3.5 py-4 sm:p-8 print:bg-white print:p-0 w-full max-w-full overflow-x-hidden">
       <div className="max-w-7xl mx-auto space-y-6">
         
         {/* HEADER HỆ THỐNG */}
@@ -774,8 +774,8 @@ export default function SongLibraryAndRepertoire({ defaultSubTab = "library" }: 
 
       {/* MODAL UPLOAD SONGS */}
       {showUploadModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl w-full max-w-[calc(100vw-1.5rem)] sm:max-w-md shadow-2xl overflow-hidden border border-slate-200">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
               <h3 className="font-black text-lg text-slate-800 flex items-center gap-2">
                 <UploadCloud className="text-indigo-600" size={24} /> Tải lên Kho Nhạc

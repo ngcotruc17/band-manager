@@ -608,7 +608,7 @@ export default function RehearsalDetailPage() {
               <span>Xác Nhận Tham Gia Của Bạn (RSVP)</span>
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Báo trước để Ban Quản Trị nắm bắt quân số và sắp xếp nhạc cụ / giáo trình ráp bài.
+              Báo trước để Ban Quản Trị nắm quân số và sắp xếp lịch tập.
             </p>
           </div>
 
@@ -1108,8 +1108,7 @@ export default function RehearsalDetailPage() {
                 </h3>
               </div>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Mã QR động tự động làm mới mỗi 60s. Thành viên quét mã hoặc nhập 8 ký tự
-                để điểm danh có mặt.
+                Mã QR làm mới mỗi 60s. Quét mã hoặc nhập 8 ký tự để điểm danh.
               </p>
             </div>
 
@@ -1246,8 +1245,7 @@ export default function RehearsalDetailPage() {
                 </h3>
               </div>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Cập nhật trạng thái có mặt, đi muộn, vắng hoặc có phép. Tiền phạt quỹ
-                tự động áp dụng (Muộn: 50.000đ, Vắng: 100.000đ, Phép: 0đ).
+                Cập nhật trạng thái thực tế (Muộn: 50.000đ, Vắng: 100.000đ, Phép: 0đ).
               </p>
             </div>
 
@@ -1469,8 +1467,8 @@ export default function RehearsalDetailPage() {
 
       {/* Busy Reason Note Modal */}
       {showBusyModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="ui-card w-full max-w-md p-6 space-y-4 rounded-3xl shadow-2xl animate-scale-in">
+        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+          <div className="ui-card w-full max-w-[calc(100vw-1.5rem)] sm:max-w-md p-5 sm:p-6 space-y-4 rounded-3xl shadow-2xl animate-scale-in">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <XCircle className="w-5 h-5 text-rose-600" />

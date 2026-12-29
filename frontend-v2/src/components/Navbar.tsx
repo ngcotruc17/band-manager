@@ -41,7 +41,7 @@ interface NavGroup {
 
 const cleanNotificationMessage = (msg: string): string => {
   if (!msg) return "";
-  const noEmoji = msg.replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F1E6}-\u{1F1FF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{1FA70}-\u{1FAFF}]/gu, "").trim();
+  const noEmoji = msg.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, "").trim();
   return noEmoji.replace(/^[\s\-•:]+/, "").trim();
 };
 
@@ -189,7 +189,7 @@ export default function Navbar() {
     return () => clearTimeout(t);
   }, [pathname]);
 
-  if (!user || pathname === "/change-password" || pathname === "/login" || pathname === "/register") return null;
+  if (!user || pathname === "/change-password" || pathname === "/change-password-first" || pathname === "/login" || pathname === "/register") return null;
 
   // 🍊 FPTU Band Streamlined Navigation (Live Stage Runner archived/shelved per request)
   const navGroups: NavGroup[] = [

@@ -299,7 +299,7 @@ export default function RehearsalManagerPage() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm font-medium text-slate-600 mt-1">
-            Lên lịch tập, xác nhận quân số (RSVP), tạo mã QR động điểm danh thời gian thực và quản lý sổ điểm danh.
+            Lên lịch tập, xác nhận quân số (RSVP), QR điểm danh và sổ chuyên cần.
           </p>
         </div>
 
@@ -741,8 +741,8 @@ export default function RehearsalManagerPage() {
 
       {/* CREATE REHEARSAL MODAL */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="ui-card w-full max-w-md p-6 sm:p-7 space-y-5 rounded-[2rem] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] animate-scale-in">
+        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+          <div className="ui-card w-full max-w-[calc(100vw-1.5rem)] sm:max-w-md p-5 sm:p-7 space-y-5 rounded-[2rem] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] animate-scale-in">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-indigo-600" />
@@ -825,8 +825,8 @@ export default function RehearsalManagerPage() {
 
       {/* QR MODAL FOR ADMIN */}
       {showQRModal && qrRehearsal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="ui-card w-full max-w-sm p-6 text-center space-y-4 rounded-[2rem] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] animate-scale-in">
+        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+          <div className="ui-card w-full max-w-[calc(100vw-1.5rem)] sm:max-w-sm p-5 sm:p-6 text-center space-y-4 rounded-[2rem] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] animate-scale-in">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-1.5">
                 <QrCode className="w-5 h-5 text-indigo-600" />
@@ -915,8 +915,8 @@ export default function RehearsalManagerPage() {
 
       {/* MEMBER RSVP BUSY REASON MODAL */}
       {showRsvpModal && rsvpModalRehearsal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="ui-card w-full max-w-md p-6 space-y-4 rounded-3xl shadow-2xl animate-scale-in">
+        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+          <div className="ui-card w-full max-w-[calc(100vw-1.5rem)] sm:max-w-md p-5 sm:p-6 space-y-4 rounded-3xl shadow-2xl animate-scale-in">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <XCircle className="w-5 h-5 text-rose-600" />

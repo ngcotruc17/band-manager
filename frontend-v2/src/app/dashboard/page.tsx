@@ -128,7 +128,7 @@ export default function DashboardV2() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-6">
+    <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 space-y-6 overflow-x-hidden">
       
       {/* 🍊 Modern iOS / OneUI Control Center Hero Banner (Fluid Frosted Acrylic) */}
       <section className="relative overflow-hidden rounded-[2rem] bg-slate-900/90 backdrop-blur-3xl p-4 sm:p-8 text-white border border-white/15 shadow-[0_20px_50px_-15px_rgba(242,112,36,0.2)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
@@ -137,7 +137,7 @@ export default function DashboardV2() {
         <div className="absolute right-1/3 -bottom-16 w-72 h-72 bg-amber-500/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute left-1/4 -top-20 w-60 h-60 bg-rose-500/15 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10">
+        <div className="relative z-10 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
             <span className="px-3 py-1 rounded-full bg-white/10 backdrop-blur-xl text-orange-200 border border-white/20 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-2 shadow-inner">
               <span className="w-2 h-2 rounded-full bg-[#F27024] animate-pulse" />
@@ -161,7 +161,7 @@ export default function DashboardV2() {
           </div>
 
           <p className="text-xs sm:text-sm font-medium text-slate-300 mt-2 max-w-xl leading-relaxed">
-            Hệ thống điều phối biểu diễn, lịch trình tập ráp & quản trị FPTU Band - Trực thuộc Bộ môn và Phòng Công tác Sinh viên (CTSV) Trường ĐH FPT Phân hiệu TP.HCM.
+            Điều phối lịch diễn, tập ráp & quản trị FPTU Band · Bộ môn & Phòng CTSV ĐH FPT TP.HCM.
           </p>
         </div>
 
@@ -304,7 +304,7 @@ export default function DashboardV2() {
             </div>
             <div className="min-w-0">
               <h3 className="font-extrabold text-sm text-slate-900 tracking-tight truncate">LỊCH TRÌNH HOẠT ĐỘNG FPTU</h3>
-              <p className="text-[11px] text-slate-400 font-medium truncate">Lịch biểu diễn sân khấu và lịch tập ráp của ban nhạc</p>
+              <p className="text-[11px] text-slate-400 font-medium truncate">Lịch biểu diễn và lịch tập ráp ban nhạc</p>
             </div>
           </div>
 
@@ -372,7 +372,7 @@ export default function DashboardV2() {
                         Trạng thái: <span className="text-[#F27024] font-bold">{show.status || "ĐÃ XÁC NHẬN"}</span>
                       </span>
                       <Link
-                        href={`/bookings`}
+                        href={`/bookings/${show._id}`}
                         className="text-xs font-bold text-[#F27024] hover:text-orange-700 flex items-center gap-1"
                       >
                         <span>Xem chi tiết</span>
@@ -448,7 +448,7 @@ export default function DashboardV2() {
             </div>
             <div className="min-w-0">
               <h3 className="font-extrabold text-sm text-slate-900 tracking-tight truncate">THI ĐUA & KỶ LUẬT FPTU BAND</h3>
-              <p className="text-[11px] text-slate-400 font-medium truncate">Thống kê tỷ lệ có mặt, chuyên cần & quỹ phạt nội bộ</p>
+              <p className="text-[11px] text-slate-400 font-medium truncate">Thống kê chuyên cần & quỹ phạt nội bộ</p>
             </div>
           </div>
 

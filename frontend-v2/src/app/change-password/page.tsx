@@ -37,8 +37,8 @@ export default function ChangePassword() {
       );
 
       toast.success("Đổi mật khẩu thành công! Vui lòng đăng nhập lại.", { id: toastId });
-      logout(); 
-      router.push("/login");
+      logout(false);
+      router.replace("/login");
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
       const errMsg = errorObj.response?.data?.message || "Lỗi khi đổi mật khẩu";

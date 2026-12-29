@@ -89,7 +89,7 @@ export default function BookingModal({ isOpen, onClose, onSave, formData, handle
                 ? <><Edit className="text-[#F27024]" size={20}/> Cập nhật Show Diễn</>
                 : <><Plus className="text-[#F27024]" size={20}/> Đặt Lịch FPTU Band (Book Show)</>}
             </h3>
-            <p className="text-xs text-slate-500 font-medium mt-1">Trực thuộc Bộ môn & Phòng CTSV Trường ĐH FPT Phân hiệu TP.HCM</p>
+            <p className="text-xs text-slate-500 font-medium mt-1">FPTU Band · Bộ môn & Phòng CTSV ĐH FPT TP.HCM</p>
           </div>
           <button 
             onClick={onClose} 

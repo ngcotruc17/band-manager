@@ -8,6 +8,7 @@
 import Rehearsal from '../models/Rehearsal';
 import User from '../models/User';
 import Notification from '../models/Notification';
+import Show from '../models/Show';
 import {
   getRehearsals,
   getRehearsalById,
@@ -19,10 +20,16 @@ import {
   requestGPSBypass,
   isRehearsalPast
 } from '../controllers/rehearsal.controller';
-import { markAsRead } from '../controllers/notification.controller';
+import { markAsRead, sendCustomNotification } from '../controllers/notification.controller';
+import { getAllUsers } from '../controllers/auth.controller';
+import { createShow, updateShow } from '../controllers/show.controller';
+import { admin, canViewUsers } from '../middleware/auth';
+import usersRoutes from '../routes/users.routes';
+import authRoutes from '../routes/auth.routes';
 import { NotificationService } from '../services/notification.service';
 import { SocketService } from '../services/socket.service';
 import {
+  createMockNext,
   createMockRequest,
   createMockResponse,
   withMockModel
@@ -554,6 +561,280 @@ export const runQaRemediationTests = async (): Promise<{ passed: boolean; detail
     );
   } finally {
     Date.now = origNow;
+  }
+
+  // ----------------------------------------------------
+  // 7. Milestone 2: Custom Notification Formatting, Link & Socket Emit
+  // ----------------------------------------------------
+  {
+    const origInsertMany = Notification.insertMany;
+    const origSendToRoom = SocketService.sendToRoom;
+    let capturedNotis: any[] = [];
+    const emittedEvents: Array<{ room: string; event: string; data: any }> = [];
+
+    try {
+      (Notification as any).insertMany = async (docs: any[]) => {
+        capturedNotis = docs.map((d, idx) => ({
+          ...d,
+          _id: `noti_${idx}`,
+          isRead: false,
+          createdAt: new Date()
+        }));
+        return capturedNotis;
+      };
+      SocketService.sendToRoom = (room: string, event: string, data: any) => {
+        emittedEvents.push({ room, event, data });
+      };
+
+      await withMockModel(
+        User,
+        'find',
+        () => Promise.resolve([{ _id: memberId, fullName: 'Member A', isApproved: true }]),
+        async () => {
+          // Urgent category + HTML + emoji stripping + clean link='' + socket emit
+          const reqUrgent = createMockRequest({
+            user: { _id: adminId, fullName: 'Admin FPTU' } as any,
+            body: {
+              title: 'Soundcheck T7 🔥',
+              content: '<p><b>Có mặt 17h00</b> tại Sảnh Alpha 🎸</p>',
+              recipientType: 'all',
+              category: 'urgent'
+            }
+          });
+          const resUrgent = createMockResponse();
+          await sendCustomNotification(reqUrgent, resUrgent as any);
+
+          const msg1 = capturedNotis[0]?.message || '';
+          const hasEmoji1 = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(msg1);
+          assert(
+            resUrgent.statusCode === 200 &&
+              msg1 === '[Khẩn]: Soundcheck T7 - Có mặt 17h00 tại Sảnh Alpha' &&
+              !hasEmoji1 &&
+              capturedNotis[0]?.link === '' &&
+              emittedEvents.length === 1 &&
+              emittedEvents[0].room === `user_${memberId}` &&
+              emittedEvents[0].event === 'notification:new',
+            'M2-Noti.1: sendCustomNotification maps category prefix, strips HTML/emojis, sets link="", and emits socket notification:new'
+          );
+
+          // Avoid duplicate title when content starts with title
+          emittedEvents.length = 0;
+          const reqDup = createMockRequest({
+            user: { _id: adminId, fullName: 'Admin FPTU' } as any,
+            body: {
+              title: 'Lịch Soundcheck T7',
+              content: 'Lịch Soundcheck T7: Có mặt lúc 17h00',
+              recipientType: 'all',
+              category: 'show'
+            }
+          });
+          const resDup = createMockResponse();
+          await sendCustomNotification(reqDup, resDup as any);
+          const msg2 = capturedNotis[0]?.message || '';
+          assert(
+            resDup.statusCode === 200 &&
+              msg2 === '[Show diễn]: Lịch Soundcheck T7: Có mặt lúc 17h00',
+            'M2-Noti.2: sendCustomNotification avoids duplicating title when content already starts with title'
+          );
+
+          // Extended_Pictographic (⏰ U+23F0, ⭐ U+2B50, ⌛ U+231B) and ZWJ (👨‍🎤) stripping
+          const reqExtEmoji = createMockRequest({
+            user: { _id: adminId, fullName: 'Admin FPTU' } as any,
+            body: {
+              title: '⏰ Nhắc lịch ⭐',
+              content: '👨‍🎤 Ca sĩ có mặt lúc 18h ⌛',
+              recipientType: 'all',
+              category: 'general'
+            }
+          });
+          const resExtEmoji = createMockResponse();
+          await sendCustomNotification(reqExtEmoji, resExtEmoji as any);
+          const msg3 = capturedNotis[0]?.message || '';
+          const hasExtPic3 = /\p{Extended_Pictographic}/u.test(msg3);
+          const hasZwj3 = /\u200D/.test(msg3);
+
+          const reqOnlyExtEmoji = createMockRequest({
+            user: { _id: adminId, fullName: 'Admin FPTU' } as any,
+            body: {
+              title: '⏰⭐',
+              content: '⌛',
+              recipientType: 'all',
+              category: 'general'
+            }
+          });
+          const resOnlyExtEmoji = createMockResponse();
+          await sendCustomNotification(reqOnlyExtEmoji, resOnlyExtEmoji as any);
+
+          assert(
+            resExtEmoji.statusCode === 200 &&
+              !hasExtPic3 &&
+              !hasZwj3 &&
+              msg3 === '[Thông báo]: Nhắc lịch - Ca sĩ có mặt lúc 18h' &&
+              resOnlyExtEmoji.statusCode === 400,
+            'M2-Noti.3: sendCustomNotification strips all Extended_Pictographic symbols and ZWJ and rejects emoji-only payloads',
+            `got status=${resExtEmoji.statusCode}, msg3=${JSON.stringify(msg3)}, onlyEmojiStatus=${resOnlyExtEmoji.statusCode}`
+          );
+        }
+      );
+    } finally {
+      (Notification as any).insertMany = origInsertMany;
+      SocketService.sendToRoom = origSendToRoom;
+    }
+  }
+
+  // ----------------------------------------------------
+  // 8. Milestone 2: GET /api/users Lecturer Read-Only & PII Redaction
+  // ----------------------------------------------------
+  {
+    const usersGetLayer = (usersRoutes as any).stack.find(
+      (l: any) => l.route && l.route.path === '/' && l.route.methods?.get
+    );
+    const usersPostLayer = (usersRoutes as any).stack.find(
+      (l: any) => l.route && l.route.path === '/' && l.route.methods?.post
+    );
+    const authUsersGetLayer = (authRoutes as any).stack.find(
+      (l: any) => l.route && l.route.path === '/users' && l.route.methods?.get
+    );
+
+    const nextLec = createMockNext();
+    const resLecMw = createMockResponse();
+    canViewUsers(createMockRequest({ user: { role: 'lecturer' } as any }), resLecMw as any, nextLec);
+
+    const nextMgr = createMockNext();
+    const resMgrMw = createMockResponse();
+    canViewUsers(createMockRequest({ user: { role: 'manager' } as any }), resMgrMw as any, nextMgr);
+
+    assert(
+      Boolean(usersGetLayer?.route?.stack?.some((s: any) => s.handle === canViewUsers)) &&
+        Boolean(usersPostLayer?.route?.stack?.some((s: any) => s.handle === admin)) &&
+        Boolean(authUsersGetLayer?.route?.stack?.some((s: any) => s.handle === admin)) &&
+        nextLec.called &&
+        !nextMgr.called &&
+        resMgrMw.statusCode === 403,
+      'M2-RBAC.1: GET /api/users allows admin & lecturer via canViewUsers while keeping mutations and /api/auth/users admin-only'
+    );
+
+    const sampleUsers = [
+      {
+        _id: memberId,
+        fullName: 'Student A',
+        username: 'studenta',
+        email: 'studenta@fpt.edu.vn',
+        phone: '0901234567',
+        role: 'student',
+        instrument: 'Guitar',
+        isApproved: true
+      }
+    ];
+    let capturedSelect = '';
+    await withMockModel(
+      User,
+      'find',
+      () => ({
+        select: function (proj: string) {
+          capturedSelect = proj;
+          return this;
+        },
+        sort: async () => sampleUsers.map(u => ({ ...u }))
+      }),
+      async () => {
+        const lecReq = createMockRequest({ user: { _id: otherMemberId, role: 'lecturer' } as any });
+        const lecRes = createMockResponse();
+        await getAllUsers(lecReq, lecRes as any);
+
+        const lecSelect = capturedSelect;
+        const lecFirst = lecRes._jsonData?.[0] || {};
+
+        const admReq = createMockRequest({ user: { _id: adminId, role: 'admin' } as any });
+        const admRes = createMockResponse();
+        await getAllUsers(admReq, admRes as any);
+        const admSelect = capturedSelect;
+        const admFirst = admRes._jsonData?.[0] || {};
+
+        assert(
+          lecRes.statusCode === 200 &&
+            lecSelect.includes('-email') &&
+            lecSelect.includes('-phone') &&
+            lecFirst.email === undefined &&
+            lecFirst.phone === undefined &&
+            lecFirst.fullName === 'Student A' &&
+            admRes.statusCode === 200 &&
+            admSelect === '-password' &&
+            admFirst.email === 'studenta@fpt.edu.vn',
+          'M2-RBAC.2: getAllUsers redacts email/phone PII for lecturer and preserves full non-password fields for admin'
+        );
+      }
+    );
+  }
+
+  // ----------------------------------------------------
+  // 9. Milestone 2: Show Numeric Sanitization (createShow & updateShow)
+  // ----------------------------------------------------
+  {
+    const origShowSave = Show.prototype.save;
+    let capturedUpdateQuery: any = null;
+    try {
+      (Show.prototype as any).save = async function () {
+        return this;
+      };
+      const reqCreate = createMockRequest({
+        user: { _id: adminId, role: 'admin' } as any,
+        body: {
+          title: 'Show Acoustic T7',
+          customerName: 'CTSV',
+          date: futureDate,
+          time: '19:00',
+          location: 'Sảnh Alpha',
+          price: '3000000',
+          deposit: '',
+          extraFee: null,
+          memberCount: '',
+          lockRegistrationHours: ''
+        }
+      });
+      const resCreate = createMockResponse();
+      await createShow(reqCreate, resCreate as any);
+      const created = resCreate._jsonData || {};
+
+      await withMockModel(
+        Show,
+        'findByIdAndUpdate',
+        (_id: string, updateQuery: any) => {
+          capturedUpdateQuery = updateQuery;
+          return Promise.resolve({ _id, title: 'Updated Show', deposit: 0, extraFee: 0 });
+        },
+        async () => {
+          const reqUpdate = createMockRequest({
+            params: { id: '65d83f12a4b8c912345678aa' },
+            user: { _id: adminId, role: 'admin' } as any,
+            body: {
+              title: 'Updated Show',
+              deposit: '',
+              extraFee: null,
+              memberCount: ''
+            }
+          });
+          const resUpdate = createMockResponse();
+          await updateShow(reqUpdate, resUpdate as any);
+
+          assert(
+            resCreate.statusCode === 201 &&
+              created.price === 3000000 &&
+              created.deposit === 0 &&
+              created.extraFee === 0 &&
+              created.lockRegistrationHours === 24 &&
+              created.memberCount === undefined &&
+              resUpdate.statusCode === 200 &&
+              capturedUpdateQuery?.$set?.deposit === 0 &&
+              capturedUpdateQuery?.$set?.extraFee === 0 &&
+              capturedUpdateQuery?.$unset?.memberCount === 1,
+            'M2-Show.1: createShow & updateShow sanitize empty/null numeric fields without overwriting defaults with null'
+          );
+        }
+      );
+    } finally {
+      Show.prototype.save = origShowSave;
+    }
   }
 
   return { passed, details };

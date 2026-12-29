@@ -24,6 +24,8 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
     enabled: !!user,
   });
 
+  const isChangePasswordRoute = pathname === "/change-password" || pathname === "/change-password-first";
+
   useEffect(() => {
     if (!loading) {
       if (!user) {
@@ -33,16 +35,21 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
               ? `${window.location.pathname}${window.location.search}`
               : pathname;
           const isSafeInternal = currentPath.startsWith("/") && !currentPath.startsWith("//");
-          const redirectQuery = isSafeInternal && currentPath !== "/dashboard"
+          const isExcludedRedirect =
+            currentPath === "/dashboard" ||
+            currentPath === "/login" ||
+            currentPath === "/register" ||
+            currentPath.startsWith("/change-password");
+          const redirectQuery = isSafeInternal && !isExcludedRedirect
             ? `?redirect=${encodeURIComponent(currentPath)}`
             : "";
           router.push(`/login${redirectQuery}`);
         }
-      } else if (user.mustChangePassword && pathname !== "/change-password") {
+      } else if (user.mustChangePassword && !isChangePasswordRoute) {
         router.push("/change-password");
       }
     }
-  }, [user, loading, pathname, router]);
+  }, [user, loading, pathname, isChangePasswordRoute, router]);
 
   if (loading && pathname !== "/login" && pathname !== "/register") {
     return (
@@ -54,7 +61,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   }
 
   // Nếu người dùng được yêu cầu đổi mật khẩu lần đầu và không ở trang đổi mật khẩu, chặn render trang khác
-  if (user && user.mustChangePassword && pathname !== "/change-password") {
+  if (user && user.mustChangePassword && !isChangePasswordRoute) {
     return (
       <div className="min-h-screen bg-transparent text-slate-800 flex flex-col items-center justify-center gap-3">
         <Loader className="animate-spin text-[#F27024]" size={32} />

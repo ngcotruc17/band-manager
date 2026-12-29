@@ -67,3 +67,12 @@ export const canManageShows = (req: AuthenticatedRequest, res: Response, next: N
     return res.status(403).json({ message: "Chỉ Admin hoặc Cán bộ phòng ban phụ trách xếp show mới có quyền này" });
   }
 };
+
+// Admin hoặc Giảng viên được phép xem danh sách thành viên ban nhạc (read-only đối với Giảng viên)
+export const canViewUsers = (req: AuthenticatedRequest, res: Response, next: NextFunction): any => {
+  if (req.user && (req.user.role === 'admin' || req.user.role === 'lecturer')) {
+    return next();
+  } else {
+    return res.status(403).json({ message: "Chỉ Admin hoặc Giảng viên mới có quyền xem danh sách thành viên" });
+  }
+};

@@ -49,9 +49,9 @@ export default function ProfileModal({ user, onClose, onUpdateSuccess }: Profile
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-slate-950/40 backdrop-blur-md animate-fade-in">
       {/* 🍏 iOS Liquid Frosted Glass Sheet */}
-      <div className="w-full max-w-md bg-white/90 backdrop-blur-3xl border border-white/80 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.25)] rounded-[2rem] overflow-hidden animate-slide-up transition-all">
+      <div className="w-full max-w-[calc(100vw-1.5rem)] sm:max-w-md bg-white/90 backdrop-blur-3xl border border-white/80 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.25)] rounded-[2rem] overflow-hidden animate-slide-up transition-all">
         
         {/* Modal Header */}
         <div className="relative h-28 bg-gradient-to-tr from-[#F27024] via-[#FA8C16] to-[#EA580C] p-4">
@@ -76,7 +76,7 @@ export default function ProfileModal({ user, onClose, onUpdateSuccess }: Profile
         <form onSubmit={handleSubmit} className="p-6 pt-12 space-y-4">
           <div>
             <h3 className="text-lg font-black text-slate-900 tracking-tight">Cài đặt Hồ sơ Cá nhân</h3>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">Thông tin liên hệ & vai trò biểu diễn FPTU Band (Bộ môn & Phòng CTSV ĐH FPT TP.HCM)</p>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">Thông tin liên hệ & nhạc cụ biểu diễn FPTU Band</p>
           </div>
 
           <div className="space-y-3.5 pt-1">

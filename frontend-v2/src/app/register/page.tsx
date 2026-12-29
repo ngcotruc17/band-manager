@@ -313,8 +313,8 @@ export default function Register() {
 
         {/* Modal điều khoản */}
         {showTerms && (
-          <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-md z-50 flex items-center justify-center p-4">
-            <div className="bg-white/95 backdrop-blur-3xl max-w-xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-[0_25px_60px_-15px_rgba(15,23,42,0.25)] rounded-[2rem] border border-white/80 animate-slide-up">
+          <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4">
+            <div className="bg-white/95 backdrop-blur-3xl max-w-[calc(100vw-1.5rem)] sm:max-w-xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-[0_25px_60px_-15px_rgba(15,23,42,0.25)] rounded-[2rem] border border-white/80 animate-slide-up">
               
               <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
                 <div className="flex items-center gap-2">

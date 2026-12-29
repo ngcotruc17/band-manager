@@ -7,6 +7,55 @@ import { NotificationService } from '../services/notification.service';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { calculateSalarySplit } from '../utils/salary';
 
+const OPTIONAL_NUMERIC_DEFAULTS: Record<string, number | undefined> = {
+  price: 0,
+  deposit: 0,
+  extraFee: 0,
+  lockRegistrationHours: 24,
+  memberCount: undefined
+};
+
+const sanitizeShowNumericFields = (
+  body: Record<string, any>,
+  mode: 'create' | 'update'
+): { payload: Record<string, any>; unsetFields?: Record<string, 1>; error?: string } => {
+  const payload: Record<string, any> = { ...(body || {}) };
+  const unsetFields: Record<string, 1> = {};
+
+  for (const [field, defaultVal] of Object.entries(OPTIONAL_NUMERIC_DEFAULTS)) {
+    if (!(field in payload)) continue;
+    const raw = payload[field];
+    const isEmpty =
+      raw === '' ||
+      raw === null ||
+      raw === undefined ||
+      (typeof raw === 'string' && raw.trim() === '');
+
+    if (isEmpty) {
+      if (defaultVal !== undefined) {
+        payload[field] = defaultVal;
+      } else {
+        delete payload[field];
+        if (mode === 'update') {
+          unsetFields[field] = 1;
+        }
+      }
+      continue;
+    }
+
+    const parsed = typeof raw === 'number' ? raw : Number(String(raw).trim());
+    if (!Number.isFinite(parsed)) {
+      return { payload, error: `Trường "${field}" phải là giá trị số hợp lệ` };
+    }
+    payload[field] = parsed;
+  }
+
+  return {
+    payload,
+    unsetFields: Object.keys(unsetFields).length > 0 ? unsetFields : undefined
+  };
+};
+
 const handleShowError = (res: Response, error: any, defaultMessage = "Không tìm thấy Show (ID không hợp lệ)") => {
   if (error?.name === 'CastError' || error?.kind === 'ObjectId') {
     return res.status(404).json({ success: false, message: defaultMessage });
@@ -31,9 +80,14 @@ export const createShow = async (req: AuthenticatedRequest, res: Response): Prom
   try {
     const isManagerOrAdmin = req.user?.role === 'admin' || req.user?.role === 'manager' || req.user?.role === 'staff';
     const status = isManagerOrAdmin ? (req.body.status || 'confirmed') : 'pending';
-    
+    const { payload, error } = sanitizeShowNumericFields(req.body, 'create');
+    if (error) {
+      res.status(400).json({ success: false, message: error });
+      return;
+    }
+
     const newShow = new Show({ 
-      ...req.body, 
+      ...payload, 
       status, 
       createdBy: req.user?._id 
     });
@@ -346,7 +400,18 @@ export const toggleRegistration = async (req: AuthenticatedRequest, res: Respons
 
 export const updateShow = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const updated = await Show.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const { payload, unsetFields, error } = sanitizeShowNumericFields(req.body, 'update');
+    if (error) {
+      res.status(400).json({ success: false, message: error });
+      return;
+    }
+
+    const updateQuery = unsetFields ? { $set: payload, $unset: unsetFields } : payload;
+    const updated = await Show.findByIdAndUpdate(req.params.id, updateQuery, { new: true });
+    if (!updated) {
+      res.status(404).json({ message: "Không tìm thấy Show" });
+      return;
+    }
     res.json(updated);
   } catch (error: any) {
     handleShowError(res, error);

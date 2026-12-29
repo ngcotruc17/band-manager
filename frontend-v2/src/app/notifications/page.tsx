@@ -26,7 +26,7 @@ export type NotificationCategory = "general" | "urgent" | "show" | "rehearsal" |
 
 const cleanNotificationMessage = (msg: string): string => {
   if (!msg) return "";
-  const noEmoji = msg.replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F1E6}-\u{1F1FF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{1FA70}-\u{1FAFF}]/gu, "").trim();
+  const noEmoji = msg.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, "").trim();
   return noEmoji.replace(/^[\s\-•:]+/, "").trim();
 };
 
@@ -125,10 +125,10 @@ export default function NotificationsHubPage() {
 
     setSubmitting(true);
     try {
-      const formattedMessage = `[${category.toUpperCase()}] ${title}: ${content}`;
       await api.post("/notifications/custom", {
         title: title.trim(),
-        content: formattedMessage,
+        content: content.trim(),
+        category,
         recipientType
       });
       toast.success("Đã phát thông báo thành công đến thành viên!");
@@ -145,10 +145,10 @@ export default function NotificationsHubPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-8 py-6 space-y-6">
+    <div className="max-w-5xl mx-auto px-3.5 sm:px-8 py-4 sm:py-6 space-y-6 w-full overflow-x-hidden">
       
       {/* Header Banner */}
-      <div className="ui-card p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="ui-card p-5 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-2">
             <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold uppercase tracking-wider">
@@ -161,7 +161,7 @@ export default function NotificationsHubPage() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm font-medium text-slate-600 mt-1">
-            Nhận tin báo lịch diễn, lịch tập, quyết toán tài chính và phát thanh chỉ đạo từ Admin.
+            Nhận tin lịch diễn, lịch tập, tài chính và thông báo từ Admin.
           </p>
         </div>
 

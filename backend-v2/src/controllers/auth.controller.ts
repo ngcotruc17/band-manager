@@ -549,9 +549,30 @@ export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<v
   }
 };
 
-export const getAllUsers = async (req: Request, res: Response): Promise<void> => {
+export const getAllUsers = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const users = await User.find().select('-password').sort({ createdAt: -1 });
+    const isAdminUser = req.user?.role === 'admin';
+    const projection = isAdminUser
+      ? '-password'
+      : '-password -email -phone -googleId -calendarSync -faceDescriptor -gpsHome';
+    const users = await User.find().select(projection).sort({ createdAt: -1 });
+
+    if (!isAdminUser) {
+      const redactedUsers = (users || []).map((u: any) => {
+        const obj = typeof u?.toObject === 'function' ? u.toObject() : { ...u };
+        delete obj.password;
+        delete obj.email;
+        delete obj.phone;
+        delete obj.googleId;
+        delete obj.calendarSync;
+        delete obj.faceDescriptor;
+        delete obj.gpsHome;
+        return obj;
+      });
+      res.json(redactedUsers);
+      return;
+    }
+
     res.json(users);
   } catch (error: any) {
     res.status(500).json({ message: error.message });

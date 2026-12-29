@@ -146,11 +146,18 @@ export default function BookingAndRehearsalManager() {
     
     setIsSavingBooking(true);
     try {
+      const sanitizedPayload = {
+        ...bookingFormData,
+        price: Number(bookingFormData.price) || 0,
+        deposit: bookingFormData.deposit === "" ? 0 : Number(bookingFormData.deposit) || 0,
+        extraFee: bookingFormData.extraFee === "" ? 0 : Number(bookingFormData.extraFee) || 0,
+        memberCount: bookingFormData.memberCount === "" ? undefined : Number(bookingFormData.memberCount)
+      };
       if (editingBookingId) {
-        await api.put(`/shows/${editingBookingId}`, bookingFormData);
+        await api.put(`/shows/${editingBookingId}`, sanitizedPayload);
         toast.success("Đã cập nhật thông tin show!");
       } else {
-        await api.post('/shows', bookingFormData);
+        await api.post('/shows', sanitizedPayload);
         toast.success("Đã tạo lịch diễn mới thành công!");
       }
       setShowBookingModal(false);
@@ -400,7 +407,7 @@ export default function BookingAndRehearsalManager() {
             QUẢN LÝ LỊCH TRÌNH FPTU BAND
           </h1>
           <p className="text-xs text-slate-500 font-medium mt-1">
-            Hợp diễn, biểu diễn sân khấu, lịch tập ráp và chấm công chuyên cần FPTU Band · Bộ môn & Phòng CTSV ĐH FPT TP.HCM
+            Quản lý lịch diễn, tập ráp và chuyên cần FPTU Band.
           </p>
         </div>
 
@@ -829,8 +836,8 @@ export default function BookingAndRehearsalManager() {
 
       {/* MODAL CREATE REHEARSAL */}
       {showRehearsalModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-           <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl p-8 border border-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+           <div className="bg-white rounded-3xl w-full max-w-[calc(100vw-1.5rem)] sm:max-w-md shadow-2xl p-5 sm:p-8 border border-slate-200">
               <h3 className="text-xl font-black text-slate-900 mb-6 flex items-center gap-2.5">
                 <span className="icon-chip icon-chip-indigo w-8 h-8"><Music size={16} /></span>
                 <span>Lên Lịch Tập Mới</span>
@@ -865,8 +872,8 @@ export default function BookingAndRehearsalManager() {
 
       {/* Modal QR Điểm Danh (Admin) */}
       {showQRModal && qrRehearsal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-           <div className="bg-white rounded-3xl w-full max-w-sm shadow-2xl p-6 text-center border border-slate-200 animate-slide-up">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+           <div className="bg-white rounded-3xl w-full max-w-[calc(100vw-1.5rem)] sm:max-w-sm shadow-2xl p-5 sm:p-6 text-center border border-slate-200 animate-slide-up">
               <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200">
                 <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">Mã QR Điểm Danh Buổi Tập</h3>
                 <button onClick={() => setShowQRModal(false)} className="text-slate-400 hover:bg-slate-100 hover:text-slate-800 p-1.5 rounded-full transition"><X size={16}/></button>

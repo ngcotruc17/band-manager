@@ -38,6 +38,7 @@ interface WebhookLog {
 export default function FinanceV2() {
   const { user } = useContext(AuthContext);
   const [loading, setLoading] = useState<boolean>(true);
+  const [submitting, setSubmitting] = useState<boolean>(false);
   const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [totalFund, setTotalFund] = useState<number>(0);
@@ -93,7 +94,7 @@ export default function FinanceV2() {
       return;
     }
  
-    setLoading(true);
+    setSubmitting(true);
     try {
       if (invoiceFile) {
         const formData = new FormData();
@@ -129,7 +130,7 @@ export default function FinanceV2() {
       const axiosError = err as { response?: { data?: { message?: string } } };
       toast.error(axiosError.response?.data?.message || "Lỗi khi kê khai chi phí");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
  
@@ -191,11 +192,11 @@ export default function FinanceV2() {
   }
  
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-6">
+    <div className="max-w-7xl mx-auto px-3.5 sm:px-8 py-4 sm:py-6 space-y-6 w-full overflow-x-hidden">
       
       {/* Header Banner */}
-      <div className="ui-card p-6 sm:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
+      <div className="ui-card p-5 sm:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2 mb-2">
             <span className="px-2.5 py-0.5 rounded-full bg-orange-50 text-[#F27024] border border-orange-200 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
               <DollarSign className="w-3.5 h-3.5 text-[#F27024]" />
@@ -208,22 +209,22 @@ export default function FinanceV2() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm font-medium text-slate-600 mt-1">
-            Đối soát tự động qua Webhook ngân hàng (SePay/Cassso), quản lý thù lao biểu diễn & sổ quỹ FPTU Band (Bộ môn & Phòng CTSV ĐH FPT TP.HCM).
+            Đối soát Webhook ngân hàng (SePay/Casso), thù lao biểu diễn & sổ quỹ FPTU Band.
           </p>
         </div>
 
-        <div className="flex gap-2.5 w-full md:w-auto">
+        <div className="flex flex-wrap gap-2.5 w-full md:w-auto">
           {user?.role === 'admin' && (
             <button
               onClick={() => setShowUploadModal(true)}
-              className="ui-button-primary flex items-center justify-center gap-2 text-xs uppercase tracking-wider cursor-pointer"
+              className="ui-button-primary flex-1 sm:flex-initial flex items-center justify-center gap-2 text-xs uppercase tracking-wider cursor-pointer whitespace-nowrap"
             >
               <Plus size={16} /> Tạo giao dịch quỹ
             </button>
           )}
           <button
             onClick={handleExportCSV}
-            className="ui-button-secondary flex items-center justify-center gap-2 text-xs uppercase tracking-wider cursor-pointer"
+            className="ui-button-secondary flex-1 sm:flex-initial flex items-center justify-center gap-2 text-xs uppercase tracking-wider cursor-pointer whitespace-nowrap"
           >
             <Download size={16} /> Xuất Báo Cáo CSV
           </button>
@@ -305,8 +306,8 @@ export default function FinanceV2() {
                 <p className="text-center text-xs text-slate-400 italic py-10">Không tìm thấy giao dịch nào</p>
               ) : (
                 filteredTransactions.map(t => (
-                  <div key={t._id} className="flex justify-between items-center p-4 bg-slate-50/50 hover:bg-slate-50 rounded-2xl border border-slate-100 transition duration-200">
-                    <div className="flex items-center gap-3">
+                  <div key={t._id} className="flex justify-between items-center gap-3 p-3.5 sm:p-4 bg-slate-50/50 hover:bg-slate-50 rounded-2xl border border-slate-100 transition duration-200 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       {t.type === "income" ? (
                         <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                           <ArrowDown size={14} />
@@ -316,16 +317,16 @@ export default function FinanceV2() {
                           <ArrowUp size={14} />
                         </span>
                       )}
-                      <div>
-                        <h4 className="font-extrabold text-xs text-slate-800 leading-snug">{t.title}</h4>
-                        <div className="flex items-center gap-2 mt-1 text-[9px] text-slate-400 font-black uppercase">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-extrabold text-xs text-slate-800 leading-snug truncate">{t.title}</h4>
+                        <div className="flex items-center gap-2 mt-1 text-[9px] text-slate-400 font-black uppercase truncate">
                           <span>{new Date(t.date).toLocaleDateString("vi-VN")}</span>
                           <span>•</span>
-                          <span>{t.performedBy?.fullName || "Hệ thống"}</span>
+                          <span className="truncate">{t.performedBy?.fullName || "Hệ thống"}</span>
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                       <span className={`text-xs font-black ${t.type === "income" ? "text-emerald-600" : "text-rose-600"}`}>
                         {t.type === "income" ? "+" : ""}{formatCurrency(t.amount)}
                       </span>
@@ -428,8 +429,8 @@ export default function FinanceV2() {
 
       {/* MODAL TẠO GIAO DỊCH QUỸ (Chi phí / Thu nhập phát sinh) */}
       {showUploadModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl p-8 border border-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl w-full max-w-[calc(100vw-1.5rem)] sm:max-w-md shadow-2xl p-5 sm:p-8 border border-slate-200">
             <div className="flex justify-between items-center border-b border-slate-100 pb-4 mb-6">
               <h3 className="font-black text-lg text-slate-900 flex items-center gap-2">
                 <UploadCloud className="text-indigo-600" size={24} /> Kê khai chi tiêu / Thu nhập
@@ -493,10 +494,10 @@ export default function FinanceV2() {
  
               <button
                 type="submit"
-                disabled={loading}
-                className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl shadow-lg transition active:scale-[0.98] flex items-center justify-center gap-2 text-xs uppercase tracking-wider"
+                disabled={submitting}
+                className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl shadow-lg transition active:scale-[0.98] flex items-center justify-center gap-2 text-xs uppercase tracking-wider disabled:opacity-60 cursor-pointer"
               >
-                {loading ? <Loader className="animate-spin" size={16} /> : "XÁC NHẬN GHI VÀO SỔ"}
+                {submitting ? <Loader className="animate-spin" size={16} /> : "XÁC NHẬN GHI VÀO SỔ"}
               </button>
             </form>
           </div>

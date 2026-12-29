@@ -319,11 +319,11 @@ function CheckInContent() {
 
   // ─── RENDER ────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-transparent flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="min-h-screen bg-transparent flex items-center justify-center p-3.5 sm:p-4 relative overflow-hidden">
       {/* Background */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] opacity-50" />
-      <div className="absolute top-0 right-0 -mt-20 -mr-20 w-96 h-96 bg-orange-200/30 rounded-full filter blur-[100px]" />
-      <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-80 h-80 bg-amber-200/20 rounded-full filter blur-[100px]" />
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] opacity-50 pointer-events-none" />
+      <div className="absolute top-0 right-0 -mt-20 -mr-20 w-96 h-96 bg-orange-200/30 rounded-full filter blur-[100px] pointer-events-none" />
+      <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-80 h-80 bg-amber-200/20 rounded-full filter blur-[100px] pointer-events-none" />
 
       {/* 🍏 iOS / OneUI Fluid Frosted Glass Checkin Card */}
       <div className="w-full max-w-md ui-card rounded-[2.5rem] shadow-[0_25px_60px_-15px_rgba(242,112,36,0.18)] relative z-10 overflow-hidden">
